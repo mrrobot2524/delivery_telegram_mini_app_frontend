@@ -1,0 +1,43 @@
+// src/api/client.js
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, '');
+
+// Helper функция для получения полного URL изображения
+export function getMediaUrl(path) {
+  if (!path) return null;
+  // Если это уже полный URL - возвращаем как есть
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return path;
+  }
+  // Добавляем базовый URL
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${API_URL}${normalizedPath}`;
+}
+
+export async function apiFetch(path, options = {}) {
+  // Убедимся что path начинается с /
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${API_URL}${normalizedPath}`;
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+
+  // Приоритет: явно переданный initData > window.Telegram.WebApp.initData
+  const initData = options.initData || window.Telegram?.WebApp?.initData;
+  if (initData) {
+    headers["X-Telegram-Init-Data"] = initData;
+  }
+
+  const res = await fetch(url, {
+    method: options.method || "GET",
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`HTTP ${res.status}: ${text}`);
+  }
+
+  return res.json();
+}
