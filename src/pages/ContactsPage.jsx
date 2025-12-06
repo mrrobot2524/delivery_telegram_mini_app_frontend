@@ -1,4 +1,3 @@
-// src/pages/ContactsPage.jsx
 import React, { useState, useEffect } from "react";
 import { apiFetch } from "../api/client";
 
@@ -42,9 +41,9 @@ export default function ContactsPage({ initData }) {
 
   return (
     <div className="min-h-screen bg-black text-white p-6">
-      <div className="max-w-md mx-auto">
+      <div className="mx-auto max-w-md md:max-w-2xl lg:max-w-3xl">
         <h1 className="text-3xl font-bold mb-8 text-center">Контакты</h1>
-        
+
         {branches.length > 0 ? (
           <div className="space-y-6">
             {branches.map((branch) => (
@@ -63,7 +62,7 @@ export default function ContactsPage({ initData }) {
             Филиалы не найдены
           </div>
         )}
-        
+
         <div className="mt-8 text-center text-gray-400 text-sm">
           <p>+998 55 701-09-09</p>
         </div>

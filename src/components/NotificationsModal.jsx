@@ -1,4 +1,3 @@
-// src/components/NotificationsModal.jsx
 import React, { useState, useEffect } from "react";
 import { apiFetch, getMediaUrl } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";

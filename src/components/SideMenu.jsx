@@ -1,4 +1,3 @@
-// src/components/SideMenu.jsx
 import React, { useState, useEffect } from "react";
 import { apiFetch } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";

@@ -1,4 +1,3 @@
-// src/pages/MenuPage.jsx
 import React, { useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
 import Header from "../components/Header";
@@ -16,42 +15,46 @@ import NotificationsModal from "../components/NotificationsModal";
 import { useTelegram } from "../hooks/useTelegram";
 import { useTheme } from "../contexts/ThemeContext";
 
-export default function MenuPage({ initData }) {
+export default function MenuPage({ initData, onRefresh }) {
   const { tg } = useTelegram();
   const { theme } = useTheme();
 
+  // State
   const [categories, setCategories] = useState([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
-
   const [cart, setCart] = useState(null);
   const [loadingCart, setLoadingCart] = useState(false);
 
-  const [deliveryType, setDeliveryType] = useState("pickup");
-  const [addressText, setAddressText] = useState("");
-  const [coords, setCoords] = useState(null);
-  const [locLoading, setLocLoading] = useState(false);
-
+  // Modals state
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [isOrderTypeModalOpen, setIsOrderTypeModalOpen] = useState(false);
   const [isPickupModalOpen, setIsPickupModalOpen] = useState(false);
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
-
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
-  const [checkoutProduct, setCheckoutProduct] = useState(null);
-  const [selectedMenuItem, setSelectedMenuItem] = useState(null);
-  
-  // Уведомления
   const [isNotificationsModalOpen, setIsNotificationsModalOpen] = useState(false);
-  const [notificationsCount, setNotificationsCount] = useState(0);
+  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
+
+  // Product details
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [checkoutProduct, setCheckoutProduct] = useState(null);
+
+  // Delivery & Location
+  const [deliveryType, setDeliveryType] = useState("delivery");
+  const [addressText, setAddressText] = useState("");
+  const [coords, setCoords] = useState(null);
+  const [locLoading, setLocLoading] = useState(false);
+
+  // Side Menu
+  const [selectedMenuItem, setSelectedMenuItem] = useState(null);
+
+  // Mock notifications count for Header (can be updated via polling later if needed)
+  const notificationsCount = 0;
 
   useEffect(() => {
-    loadCategories();
-    loadNotificationsCount();
     if (initData) {
-      loadCart(initData);
+      loadCategories();
+      loadCart();
     }
   }, [initData]);
 
@@ -59,13 +62,13 @@ export default function MenuPage({ initData }) {
     if (selectedCategoryId) {
       loadProducts(selectedCategoryId);
     }
-  }, [selectedCategoryId]);
+  }, [selectedCategoryId, initData]);
 
   async function loadCategories() {
     try {
-      const data = await apiFetch("/api/menu/categories/");
-      setCategories(data);
-      if (data.length > 0) {
+      const data = await apiFetch("/api/menu/categories/", { initData });
+      setCategories(data || []);
+      if (data && data.length > 0 && !selectedCategoryId) {
         setSelectedCategoryId(data[0].id);
       }
     } catch (e) {
@@ -73,22 +76,11 @@ export default function MenuPage({ initData }) {
     }
   }
 
-  async function loadNotificationsCount() {
-    try {
-      const data = await apiFetch("/api/content/notifications/");
-      setNotificationsCount(Array.isArray(data) ? data.length : 0);
-    } catch (e) {
-      console.error("loadNotificationsCount error", e);
-    }
-  }
-
   async function loadProducts(categoryId) {
+    setLoadingProducts(true);
     try {
-      setLoadingProducts(true);
-      const data = await apiFetch(
-        `/api/menu/products/?category_id=${categoryId}`
-      );
-      setProducts(data);
+      const data = await apiFetch(`/api/menu/products/?category_id=${categoryId}`, { initData });
+      setProducts(data.results || data || []);
     } catch (e) {
       console.error("loadProducts error", e);
     } finally {
@@ -96,39 +88,20 @@ export default function MenuPage({ initData }) {
     }
   }
 
-  async function loadCart(currentInitData = initData) {
-    if (!currentInitData) return;
+  async function loadCart() {
+    if (!initData) return;
     try {
       setLoadingCart(true);
-      const data = await apiFetch("/api/orders/cart/", {
-        initData: currentInitData,
-      });
-      console.log("MenuPage loadCart response:", data);
-      
-      // Обработка нового формата {cart, active_order}
-      if (data && data.cart !== undefined) {
-        setCart(data.cart || null);
-        if (data.cart?.delivery_type) {
-          setDeliveryType(data.cart.delivery_type);
-        }
-        if (data.cart?.address_text) {
-          setAddressText(data.cart.address_text);
-        }
-        if (data.cart?.latitude && data.cart?.longitude) {
-          setCoords({ lat: data.cart.latitude, lng: data.cart.longitude });
+      const response = await apiFetch("/api/orders/cart/", { initData });
+      if (response && response.cart !== undefined) {
+        setCart(response.cart || null);
+        if (response.cart?.delivery_type) setDeliveryType(response.cart.delivery_type);
+        if (response.cart?.address_text) setAddressText(response.cart.address_text);
+        if (response.cart?.latitude && response.cart?.longitude) {
+          setCoords({ lat: response.cart.latitude, lng: response.cart.longitude });
         }
       } else {
-        // Старый формат - прямо корзина
-        setCart(data || null);
-        if (data?.delivery_type) {
-          setDeliveryType(data.delivery_type);
-        }
-        if (data?.address_text) {
-          setAddressText(data.address_text);
-        }
-        if (data?.latitude && data?.longitude) {
-          setCoords({ lat: data.latitude, lng: data.longitude });
-        }
+        setCart(response || null);
       }
     } catch (e) {
       console.error("loadCart error", e);
@@ -149,7 +122,7 @@ export default function MenuPage({ initData }) {
         body: { product_id: productId, quantity: 1 },
       });
       console.log('MenuPage: handleAddToCart response:', response);
-      
+
       // Обновляем корзину из ответа напрямую
       if (response && response.cart !== undefined) {
         setCart(response.cart || null);
@@ -162,6 +135,10 @@ export default function MenuPage({ initData }) {
       } else {
         setCart(response || null);
       }
+
+      // Обновляем глобальные счетчики
+      if (onRefresh) onRefresh();
+
     } catch (e) {
       console.error("handleAddToCart error", e);
     }
@@ -180,6 +157,7 @@ export default function MenuPage({ initData }) {
         body: { item_id: itemId, action },
       });
       loadCart();
+      if (onRefresh) onRefresh();
     } catch (e) {
       console.error("handleChangeItemQuantity error", e);
     }
@@ -195,6 +173,7 @@ export default function MenuPage({ initData }) {
         body: { delivery_type: type },
       });
       loadCart();
+      if (onRefresh) onRefresh();
     } catch (e) {
       console.error("handleChangeDeliveryType error", e);
     }
@@ -215,6 +194,7 @@ export default function MenuPage({ initData }) {
             body: { latitude: lat, longitude: lng },
           });
           loadCart();
+          if (onRefresh) onRefresh();
         } catch (e) {
           console.error("handleDetectLocation error", e);
         } finally {
@@ -245,6 +225,7 @@ export default function MenuPage({ initData }) {
         body,
       });
       loadCart();
+      if (onRefresh) onRefresh();
     } catch (e) {
       console.error("handleCheckout error", e);
     }
@@ -279,6 +260,7 @@ export default function MenuPage({ initData }) {
         },
       });
       loadCart();
+      if (onRefresh) onRefresh();
     } catch (e) {
       console.error("handleConfirmAddress error", e);
     }
@@ -293,6 +275,10 @@ export default function MenuPage({ initData }) {
   }
 
   function handleOpenCheckout(product) {
+    if (!product) {
+      console.warn('MenuPage: handleOpenCheckout called without product');
+      return;
+    }
     console.log('MenuPage: handleOpenCheckout called with product:', product);
     setCheckoutProduct(product);
     setIsCheckoutModalOpen(true);
@@ -310,7 +296,7 @@ export default function MenuPage({ initData }) {
   // Обработчик клика по пункту меню
   function handleMenuItemClick(item) {
     console.log("Clicked menu item:", item);
-    
+
     // Если это пункт "Меню", переходим на главную страницу
     if (item.id === 'menu') {
       // Просто закрываем меню, так как мы уже на главной странице
@@ -321,7 +307,7 @@ export default function MenuPage({ initData }) {
       }
       return;
     }
-    
+
     // Открываем модальное окно с контентом для других пунктов
     setSelectedMenuItem(item);
     // Закрываем боковое меню
@@ -341,7 +327,7 @@ export default function MenuPage({ initData }) {
 
   // Японские декоративные элементы
   const cherryBlossom = (
-    <div className="absolute top-4 right-4 opacity-20">
+    <div className="top-4 right-4 absolute opacity-20">
       <svg width="40" height="40" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r="8" fill="#ff6b9d" />
         <circle cx="40" cy="45" r="6" fill="#ff6b9d" />
@@ -353,47 +339,46 @@ export default function MenuPage({ initData }) {
   );
 
   const japanesePattern = (
-    <div className="absolute bottom-20 left-0 right-0 opacity-10 pointer-events-none">
+    <div className="right-0 bottom-20 left-0 absolute opacity-10 pointer-events-none">
       <div className="flex justify-center space-x-6">
         {/* Sushi Roll */}
         <svg className="w-8 h-8 text-red-400" viewBox="0 0 64 64" fill="currentColor">
-          <circle cx="32" cy="32" r="28" fill="currentColor" opacity="0.3"/>
-          <circle cx="32" cy="32" r="20" fill="currentColor" opacity="0.5"/>
-          <circle cx="32" cy="32" r="10" fill="currentColor"/>
+          <circle cx="32" cy="32" r="28" fill="currentColor" opacity="0.3" />
+          <circle cx="32" cy="32" r="20" fill="currentColor" opacity="0.5" />
+          <circle cx="32" cy="32" r="10" fill="currentColor" />
         </svg>
         {/* Chopsticks */}
         <svg className="w-8 h-8 text-red-400" viewBox="0 0 64 64" fill="currentColor">
-          <rect x="20" y="8" width="4" height="48" rx="2" transform="rotate(-10 22 32)"/>
-          <rect x="40" y="8" width="4" height="48" rx="2" transform="rotate(10 42 32)"/>
+          <rect x="20" y="8" width="4" height="48" rx="2" transform="rotate(-10 22 32)" />
+          <rect x="40" y="8" width="4" height="48" rx="2" transform="rotate(10 42 32)" />
         </svg>
         {/* Nigiri */}
         <svg className="w-8 h-8 text-red-400" viewBox="0 0 64 64" fill="currentColor">
-          <ellipse cx="32" cy="40" rx="24" ry="12" fill="currentColor" opacity="0.5"/>
-          <ellipse cx="32" cy="28" rx="18" ry="8" fill="currentColor"/>
+          <ellipse cx="32" cy="40" rx="24" ry="12" fill="currentColor" opacity="0.5" />
+          <ellipse cx="32" cy="28" rx="18" ry="8" fill="currentColor" />
         </svg>
         {/* Bowl */}
         <svg className="w-8 h-8 text-red-400" viewBox="0 0 64 64" fill="currentColor">
-          <path d="M8 28 Q8 48 32 52 Q56 48 56 28 L8 28Z" fill="currentColor" opacity="0.5"/>
-          <ellipse cx="32" cy="28" rx="24" ry="8" fill="currentColor"/>
+          <path d="M8 28 Q8 48 32 52 Q56 48 56 28 L8 28Z" fill="currentColor" opacity="0.5" />
+          <ellipse cx="32" cy="28" rx="24" ry="8" fill="currentColor" />
         </svg>
         {/* Sake bottle */}
         <svg className="w-8 h-8 text-red-400" viewBox="0 0 64 64" fill="currentColor">
-          <rect x="24" y="8" width="16" height="8" rx="2" fill="currentColor"/>
-          <path d="M20 16 L20 56 Q20 60 32 60 Q44 60 44 56 L44 16 Z" fill="currentColor" opacity="0.7"/>
+          <rect x="24" y="8" width="16" height="8" rx="2" fill="currentColor" />
+          <path d="M20 16 L20 56 Q20 60 32 60 Q44 60 44 56 L44 16 Z" fill="currentColor" opacity="0.7" />
         </svg>
       </div>
     </div>
   );
 
   return (
-    <div className={`min-h-screen relative overflow-hidden transition-colors duration-300 ${
-      theme === 'light' 
-        ? 'bg-gray-100 text-gray-900' 
-        : 'bg-black text-white'
-    }`}>
+    <div className={`min-h-screen relative overflow-hidden transition-colors duration-300 ${theme === 'light'
+      ? 'bg-gray-100 text-gray-900'
+      : 'bg-black text-white'
+      }`}>
       {cherryBlossom}
       {japanesePattern}
-      <div className="mx-auto px-3 pt-3 pb-24 max-w-md relative z-10">
+      <div className="z-10 relative mx-auto px-3 pt-3 pb-24 w-full">
         <Header
           deliveryType={deliveryType}
           addressText={addressText}
@@ -469,6 +454,7 @@ export default function MenuPage({ initData }) {
                 },
               });
               loadCart();
+              if (onRefresh) onRefresh();
             } catch (e) {
               console.error("pickup confirm error", e);
             }
@@ -506,8 +492,8 @@ export default function MenuPage({ initData }) {
         cartItem={
           selectedProduct && cart
             ? cart.items.find(
-                (i) => i.product.id === selectedProduct.id
-              )
+              (i) => i.product.id === selectedProduct.id
+            )
             : null
         }
         onAddOnce={handleAddOnce}
@@ -524,9 +510,9 @@ export default function MenuPage({ initData }) {
         product={checkoutProduct}
         cart={cart}
         initData={initData}
-        onConfirm={() => loadCart()}
+        onConfirm={() => { loadCart(); if (onRefresh) onRefresh(); }}
         onClose={handleCloseCheckout}
-        onCartUpdated={loadCart}
+        onCartUpdated={() => { loadCart(); if (onRefresh) onRefresh(); }}
       />
 
       <NotificationsModal

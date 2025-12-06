@@ -21,12 +21,12 @@ export default function ProductGrid({ products, loading, onOpenProduct, onAddToC
   }
 
   return (
-    <div className="gap-3 grid grid-cols-2 mt-4">
+    <div className="gap-3 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 mt-4">
       {products.map((product, index) => {
         const liked = likedIds.has(product.id);
 
         return (
-          <div 
+          <div
             key={product.id}
             className="animate-fadeIn"
             style={{ animationDelay: `${index * 0.1}s` }}

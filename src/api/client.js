@@ -1,4 +1,3 @@
-// src/api/client.js
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, '');
 
 // Helper функция для получения полного URL изображения
@@ -23,7 +22,12 @@ export async function apiFetch(path, options = {}) {
   };
 
   // Приоритет: явно переданный initData > window.Telegram.WebApp.initData
-  const initData = options.initData || window.Telegram?.WebApp?.initData;
+  // Если initData явно передан (даже если пустая строка), используем его
+  // Если не передан (undefined/null), берем из window.Telegram
+  const initData = options.initData !== undefined && options.initData !== null
+    ? options.initData
+    : (window.Telegram?.WebApp?.initData || null);
+  
   if (initData) {
     headers["X-Telegram-Init-Data"] = initData;
   }

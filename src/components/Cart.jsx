@@ -1,4 +1,3 @@
-// src/components/Cart.jsx
 import React, { useState } from "react";
 import { useTheme } from "../contexts/ThemeContext";
 

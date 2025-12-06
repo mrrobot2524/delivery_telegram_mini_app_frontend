@@ -1,4 +1,3 @@
-// src/components/BottomNav.jsx
 import React from "react";
 import {
   HiOutlineSquares2X2,

@@ -1,4 +1,3 @@
-// src/pages/CartPage.jsx
 import React, { useState, useEffect } from "react";
 import { apiFetch } from "../api/client";
 import CartDetails from "../components/CartDetails";

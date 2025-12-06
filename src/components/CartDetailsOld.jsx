@@ -1,4 +1,3 @@
-// src/components/CartDetailsFixed.jsx
 import React from "react";
 import { getMediaUrl } from "../api/client";
 

@@ -1,4 +1,3 @@
-// src/components/CategoryTabs.jsx
 import React from "react";
 import { useTheme } from "../contexts/ThemeContext";
 

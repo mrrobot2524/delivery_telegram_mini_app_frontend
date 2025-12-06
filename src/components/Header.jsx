@@ -1,4 +1,3 @@
-// src/components/Header.jsx
 import React from "react";
 import { TbUser, TbBell, TbMenu2 } from "react-icons/tb";
 import { useTheme } from "../contexts/ThemeContext";

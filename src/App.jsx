@@ -1,135 +1,134 @@
-// src/App.jsx
 import React, { useState, useEffect, useCallback } from "react";
 import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useInitData } from "./hooks/useInitData";
 import { useTheme } from "./contexts/ThemeContext";
 import { apiFetch } from "./api/client";
+import { queryClient } from "./config/queryClient";
+import { useAppPolling } from "./hooks/useAppPolling";
 import MenuPage from "./pages/MenuPage";
 import OrdersPage from "./pages/OrdersPage";
 import FavoritesPage from "./pages/FavoritesPage";
 import ProfilePage from "./pages/ProfilePage";
 import BottomNav from "./components/BottomNav";
 import ProductModal from "./components/ProductModal";
+import NotificationToast from "./components/NotificationToast";
 
 function AppInner() {
   const initData = useInitData();
   const { theme } = useTheme();
   const [activeTab, setActiveTab] = useState("menu");
   const navigate = useNavigate();
-  
+
   // Для передачи в FavoritesPage
   const [selectedProduct, setSelectedProduct] = useState(null);
-  
-  // Количество товаров в корзине и избранном
-  const [cartCount, setCartCount] = useState(0);
-  const [favoritesCount, setFavoritesCount] = useState(0);
 
-  // Загрузка количества товаров
-  const loadCounts = useCallback(async () => {
-    console.log('[App] loadCounts called');
-    if (!initData) return;
-    
-    try {
-      // Загружаем корзину
-      const cartResponse = await apiFetch("/api/orders/cart/", { initData });
-      
-      // Считаем товары в корзине + активные заказы
-      let count = 0;
-      
-      // Товары в корзине
-      if (cartResponse?.cart?.items?.length) {
-        count += cartResponse.cart.items.length;
-      } else if (cartResponse?.items?.length) {
-        count += cartResponse.items.length;
-      }
-      
-      // Активные заказы
-      if (cartResponse?.active_orders?.length) {
-        count += cartResponse.active_orders.length;
-      }
-      
-      setCartCount(count);
-      
-      // Загружаем избранное
-      const favData = await apiFetch("/api/favorites/", { initData });
-      if (favData?.favorites?.length) {
-        setFavoritesCount(favData.favorites.length);
-      }
-    } catch (err) {
-      // Не сбрасываем при ошибке
-      console.error('[App] Error in loadCounts:', err);
-    }
-  }, [initData]);
+  // Используем глобальный хук для polling и уведомлений
+  const {
+    cartCount,
+    favoritesCount,
+    notification,
+    clearNotification,
+    refresh
+  } = useAppPolling(initData);
 
-  // Загружаем счётчики когда initData появится
-  useEffect(() => {
-    console.log("[App] initData changed:", !!initData);
-    if (initData) {
-      loadCounts();
-    }
-  }, [initData, loadCounts]);
-  
   const handleOpenProduct = (product) => {
     setSelectedProduct(product);
   };
-  
+
   const handleCloseProduct = () => {
     setSelectedProduct(null);
   };
-  
+
   const handleChangeTab = (tab) => {
     setActiveTab(tab);
     if (tab === "menu") navigate("/");
     if (tab === "cart") navigate("/orders");
-    // Обновляем счётчики при переключении вкладок
-    loadCounts();
+    // Обновляем данные при переключении
+    refresh();
+  };
+
+  // Обработчик добавления в корзину из модалки избранного
+  const handleAddToCartFromFavorites = async (productId) => {
+    if (!initData) return;
+    try {
+      await apiFetch("/api/orders/cart/", {
+        initData,
+        method: "POST",
+        body: { product_id: productId, quantity: 1 },
+      });
+      refresh(); // Обновляем счетчики
+    } catch (e) {
+      console.error("Error adding favorite to cart:", e);
+    }
   };
 
   return (
-    <div className={`pb-14 min-h-screen transition-colors duration-300 ${
-      theme === 'light' ? 'bg-gray-100 text-gray-900' : 'bg-slate-900 text-slate-50'
-    }`}>
-      {activeTab === "menu" && (
-        <MenuPage 
-          initData={initData} 
-        />
-      )}
-      {activeTab === "cart" && <OrdersPage initData={initData} />}
+    <div className={`pb-14 min-h-screen transition-colors duration-300 ${theme === 'light' ? 'bg-gray-100 text-gray-900' : 'bg-slate-900 text-slate-50'
+      }`}>
+      {/* Контейнер для ограничения ширины на десктопах */}
+      <div className="mx-auto max-w-7xl">
+        {activeTab === "menu" && (
+          <MenuPage
+            initData={initData}
+            onRefresh={refresh}
+          />
+        )}
+        {activeTab === "cart" && (
+          <OrdersPage
+            initData={initData}
+            onRefresh={refresh}
+          />
+        )}
 
-      {activeTab === "favorites" && (
-        <FavoritesPage 
-          initData={initData} 
-          onOpenProduct={handleOpenProduct}
-        />
-      )}
-      
-      {activeTab === "profile" && (
-        <ProfilePage 
-          initData={initData}
-        />
-      )}
-      
-      <BottomNav 
-        activeTab={activeTab} 
+        {activeTab === "favorites" && (
+          <FavoritesPage
+            initData={initData}
+            onOpenProduct={handleOpenProduct}
+            onRefresh={refresh}
+          />
+        )}
+
+        {activeTab === "profile" && (
+          <ProfilePage
+            initData={initData}
+          />
+        )}
+      </div>
+
+      <BottomNav
+        activeTab={activeTab}
         onChange={handleChangeTab}
         cartCount={cartCount}
         favoritesCount={favoritesCount}
       />
-      
+
       {/* Модальное окно товара для избранных */}
       <ProductModal
         isOpen={Boolean(selectedProduct)}
         product={selectedProduct}
         onClose={handleCloseProduct}
+        onAddOnce={handleAddToCartFromFavorites} // Добавляем функционал
       />
+
+      {/* Уведомления */}
+      {notification && (
+        <NotificationToast
+          message={notification.message}
+          type={notification.type}
+          onClose={clearNotification}
+        />
+      )}
     </div>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AppInner />
-    </BrowserRouter>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <AppInner />
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }
