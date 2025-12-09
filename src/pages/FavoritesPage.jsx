@@ -3,9 +3,11 @@ import { useFavorites, useCart, useAddToCart } from "../hooks/useApi";
 import ProductCard from "../components/ProductCard";
 import CheckoutModal from "../components/CheckoutModal";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function FavoritesPage({ initData, onOpenProduct, onRefresh }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   // ✅ React Query хуки
   const { data: favoritesData, isLoading: loading, error: favoritesError } = useFavorites(!!initData, 10000, initData);
@@ -15,7 +17,7 @@ export default function FavoritesPage({ initData, onOpenProduct, onRefresh }) {
   // Извлекаем данные
   const favorites = favoritesData?.favorites || [];
   const cart = cartData?.cart || cartData || null;
-  const error = favoritesError ? "Не удалось загрузить избранные товары" : null;
+  const error = favoritesError ? t('errors.networkError') : null;
 
   // Состояние для модального окна
   const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
@@ -67,7 +69,7 @@ export default function FavoritesPage({ initData, onOpenProduct, onRefresh }) {
           </div>
         </div>
         <p className={`mt-4 text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-          }`}>Загрузка избранного...</p>
+          }`}>{t('common.loading')}</p>
       </div>
     );
   }
@@ -93,7 +95,7 @@ export default function FavoritesPage({ initData, onOpenProduct, onRefresh }) {
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
-          Повторить попытку
+          {t('common.cancel')}
         </button>
       </div>
     );
@@ -117,11 +119,11 @@ export default function FavoritesPage({ initData, onOpenProduct, onRefresh }) {
           </div>
           <h2 className={`text-xl font-bold mb-2 ${theme === 'light' ? 'text-gray-800' : 'text-white'
             }`}>
-            Нет избранных товаров
+            {t('favorites.empty')}
           </h2>
           <p className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
             }`}>
-            Добавьте товары в избранное, нажав на сердечко в каталоге
+            {t('favorites.emptyDescription')}
           </p>
         </div>
       </div>
@@ -145,7 +147,7 @@ export default function FavoritesPage({ initData, onOpenProduct, onRefresh }) {
             </svg>
           </div>
           <h1 className={`text-2xl font-bold ${theme === 'light' ? 'text-gray-900' : 'text-white'
-            }`}>Избранное</h1>
+            }`}>{t('favorites.title')}</h1>
           <span className={`px-2.5 py-1 rounded-full text-sm font-medium ${theme === 'light'
             ? 'bg-red-100 text-red-600'
             : 'bg-red-500/20 text-red-400'

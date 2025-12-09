@@ -11,7 +11,7 @@ import { apiFetch } from '../api/client';
  */
 export function useApiQuery(queryKey, url, options = {}) {
   const { initData, ...queryOptions } = options;
-  
+
   return useQuery({
     queryKey,
     queryFn: async () => {
@@ -93,9 +93,9 @@ export function usePaymentStatus(orderId, enabled = true, initData = null) {
       refetchInterval: (query) => {
         // Останавливаем polling если платеж завершен
         const data = query.state.data;
-        if (data?.payment_status === 'paid' || 
-            data?.payment_status === 'failed' || 
-            data?.payment_status === 'canceled') {
+        if (data?.payment_status === 'paid' ||
+          data?.payment_status === 'failed' ||
+          data?.payment_status === 'canceled') {
           return false; // Остановить polling
         }
         return 2000; // Polling каждые 2 сек
@@ -130,13 +130,38 @@ export function useFavorites(enabled = true, interval = 10000, initData = null) 
  * Хук для меню и категорий
  * @param {string} initData - Telegram initData (опционально)
  */
-export function useMenuCategories(initData = null) {
+/**
+ * Хук для получения ПОЛНОГО меню для QR-стола (отдельное приложение)
+ * @param {string} tableUuid 
+ */
+export function useTableMenu(tableUuid) {
   return useApiQuery(
-    ['menuCategories'],
-    '/api/menu/categories/',
+    ['qrTableMenu', tableUuid],
+    `/api/qr-menu/table/${tableUuid}/`,
+    {
+      enabled: !!tableUuid,
+      staleTime: 5 * 60 * 1000,
+    }
+  );
+}
+
+export function useMenuCategories(initData = null, tableUuid = null) {
+  // If tableUuid is present, we SHOULD use the new hook logic or keep old?
+  // User explicitly asked for "Separate app".
+  // The 'old' hooks point to 'menu' app.
+  // We will leave this hook as is for the Telegram App.
+  // The QR pages will switch to useTableMenu.
+
+  const url = tableUuid
+    ? `/api/menu/categories/?table_uuid=${tableUuid}` // Fallback for mixed mode
+    : '/api/menu/categories/';
+
+  return useApiQuery(
+    ['menuCategories', tableUuid], // Add tableUuid to key
+    url,
     {
       initData: initData || undefined,
-      staleTime: 5 * 60 * 1000, // 5 минут (не меняется часто)
+      staleTime: 5 * 60 * 1000,
     }
   );
 }
@@ -146,10 +171,13 @@ export function useMenuCategories(initData = null) {
  * @param {number} categoryId - ID категории
  * @param {string} initData - Telegram initData (опционально)
  */
-export function useMenuProducts(categoryId, initData = null) {
+export function useMenuProducts(categoryId, initData = null, tableUuid = null) {
+  let url = `/api/menu/products/?category_id=${categoryId}`;
+  if (tableUuid) url += `&table_uuid=${tableUuid}`;
+
   return useApiQuery(
-    ['menuProducts', categoryId],
-    `/api/menu/products/?category_id=${categoryId}`,
+    ['menuProducts', categoryId, tableUuid], // Add key
+    url,
     {
       enabled: !!categoryId,
       initData: initData || undefined,
@@ -191,10 +219,14 @@ export function useAddToCart(initData = null) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ productId, quantity = 1 }) => {
+    mutationFn: async ({ productId, qrProductId, quantity = 1 }) => {
+      const body = { quantity };
+      if (productId) body.product_id = productId;
+      if (qrProductId) body.qr_product_id = qrProductId;
+
       return await apiFetch('/api/orders/cart/', {
         method: 'POST',
-        body: { product_id: productId, quantity }, // Передаём объект, сериализация будет в apiFetch
+        body: body, // Передаём объект, сериализация будет в apiFetch
         headers: {
           'Content-Type': 'application/json',
         },
@@ -239,10 +271,14 @@ export function useCheckout(initData = null) {
  */
 export function useInitiatePayment(initData = null) {
   return useMutation({
-    mutationFn: async (orderId) => {
+    mutationFn: async (variables) => {
+      // Поддержка передачи объекта { orderId, provider } или просто orderId
+      const orderId = typeof variables === 'object' ? variables.orderId : variables;
+      const provider = typeof variables === 'object' ? variables.provider : undefined;
+
       return await apiFetch('/api/orders/initiate-payment/', {
         method: 'POST',
-        body: { order_id: orderId }, // Передаём объект, сериализация будет в apiFetch
+        body: { order_id: orderId, provider },
         headers: {
           'Content-Type': 'application/json',
         },
@@ -320,8 +356,8 @@ export function useOrderStatus(orderId, enabled = true, interval = 5000, initDat
         if (!enabled || !orderId) return false;
         // Останавливаем polling если заказ завершен
         const data = query.state.data;
-        if (data?.status === 'done' || 
-            data?.status === 'canceled') {
+        if (data?.status === 'done' ||
+          data?.status === 'canceled') {
           return false; // Остановить polling
         }
         return interval; // Polling каждые N мс

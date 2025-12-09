@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { getMediaUrl } from "../api/client";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function ProductModal({
   isOpen,
@@ -10,6 +11,7 @@ export default function ProductModal({
   onClose,
   onOpenCheckout,
 }) {
+  const { t } = useLanguage();
   const [imageLoaded, setImageLoaded] = useState(false);
 
   if (!isOpen || !product) return null;
@@ -39,7 +41,7 @@ export default function ProductModal({
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-[15px] tracking-wide">KYOTO SUSHI</span>
-              <span className="text-[11px] text-red-200/80">Меню</span>
+              <span className="text-[11px] text-red-200/80">{t('nav.menu')}</span>
             </div>
           </div>
 
@@ -100,10 +102,38 @@ export default function ProductModal({
                 {product.name}
               </h1>
               <div className="text-right">
-                <div className="font-bold text-2xl text-red-500">
-                  {product.price?.toLocaleString("ru-RU")}
-                </div>
-                <div className="text-xs text-gray-400">сум</div>
+                {product.has_promotion ? (
+                  <div className="flex flex-col items-end gap-1">
+                    {/* Бейдж акции */}
+                    <div className="inline-flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 rounded-lg shadow-lg shadow-orange-500/50 animate-pulse">
+                      <span className="text-xs">🔥</span>
+                      <span className="text-xs font-extrabold text-white drop-shadow-md">
+                        {product.promotion_info?.discount_type === 'percentage'
+                          ? `-${product.promotion_info.discount_value}%`
+                          : t('promotions.sale')
+                        }
+                      </span>
+                    </div>
+                    {/* Старая цена */}
+                    <div className="text-sm text-gray-400 line-through font-medium">
+                      {product.price?.toLocaleString("ru-RU")} {t('common.sum')}
+                    </div>
+                    {/* Новая цена */}
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-bold text-3xl text-red-500 drop-shadow-md">
+                        {product.discounted_price?.toLocaleString("ru-RU")}
+                      </span>
+                      <span className="text-sm text-gray-400">{t('common.sum')}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="font-bold text-2xl text-red-500">
+                      {product.price?.toLocaleString("ru-RU")}
+                    </div>
+                    <div className="text-xs text-gray-400">{t('common.sum')}</div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -125,8 +155,8 @@ export default function ProductModal({
                   </svg>
                 </div>
                 <div>
-                  <div className="text-sm text-gray-400">Свежее приготовление</div>
-                  <div className="text-white font-medium">15-25 минут</div>
+                  <div className="text-sm text-gray-400">{t('product.preparationTime')}</div>
+                  <div className="text-white font-medium">{t('product.preparationTimeValue')}</div>
                 </div>
               </div>
             </div>
@@ -163,9 +193,9 @@ export default function ProductModal({
                   </button>
                 </div>
                 <div className="text-right">
-                  <div className="text-gray-400 text-xs">Итого</div>
+                  <div className="text-gray-400 text-xs">{t('cart.total')}</div>
                   <div className="text-white font-bold text-lg">
-                    {(product.price * quantity).toLocaleString("ru-RU")} сум
+                    {((product.discounted_price || product.price) * quantity).toLocaleString("ru-RU")} {t('common.sum')}
                   </div>
                 </div>
               </div>
@@ -184,7 +214,7 @@ export default function ProductModal({
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                 </svg>
-                Оформить заказ • {(product.price * quantity).toLocaleString("ru-RU")} сум
+                {t('product.orderNow')} • {((product.discounted_price || product.price) * quantity).toLocaleString("ru-RU")} {t('common.sum')}
               </button>
             </div>
           ) : (
@@ -203,7 +233,7 @@ export default function ProductModal({
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
-              Добавить в корзину • {product.price?.toLocaleString("ru-RU")} сум
+              {t('product.addToCart')} • {(product.discounted_price || product.price)?.toLocaleString("ru-RU")} {t('common.sum')}
             </button>
           )}
         </div>

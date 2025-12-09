@@ -1,5 +1,6 @@
 import React from "react";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 import { startTransition } from "react";
 import { getMediaUrl } from "../api/client";
 import OrderItemCard from "./OrderItemCard";
@@ -58,6 +59,7 @@ export default function CartDetails({
   initData,
 }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const hasCart = cart && cart.items && cart.items.length > 0;
   const hasActiveOrders = activeOrders && activeOrders.length > 0;
 
@@ -76,7 +78,7 @@ export default function CartDetails({
           </div>
         </div>
         <p className={`mt-4 text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-          }`}>Загрузка корзины...</p>
+          }`}>{t('cart.loading')}</p>
       </div>
     );
   }
@@ -96,18 +98,18 @@ export default function CartDetails({
         </div>
         <h3 className={`text-lg font-bold mb-2 ${theme === 'light' ? 'text-gray-800' : 'text-white'
           }`}>
-          Корзина пуста
+          {t('cart.empty')}
         </h3>
         <p className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
           }`}>
-          Добавьте товары из меню
+          {t('cart.emptyDescription')}
         </p>
       </div>
     );
   }
 
   const itemsTotal = hasCart
-    ? cart.items.reduce((sum, item) => sum + item.quantity * item.product.price, 0)
+    ? cart.items.reduce((sum, item) => sum + item.quantity * item.price, 0)  // ← Используем item.price (цена со скидкой)
     : 0;
   const deliveryCost = deliveryType === "delivery" ? 15000 : 0;
   const totalWithDelivery = itemsTotal + deliveryCost;
@@ -128,7 +130,7 @@ export default function CartDetails({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
-            Активные заказы
+            {t('orders.active')}
             <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${theme === 'light' ? 'bg-orange-100 text-orange-600' : 'bg-orange-500/20 text-orange-400'
               }`}>{activeOrders.length}</span>
           </h2>
@@ -139,7 +141,7 @@ export default function CartDetails({
               }`}>
               <div className="flex justify-between items-center mb-3">
                 <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>
-                  Заказ #{order.id}
+                  {t('orders.orderNumber')} #{order.id}
                 </span>
                 <span className={
                   "text-xs px-3 py-1.5 rounded-full font-medium " +
@@ -155,7 +157,7 @@ export default function CartDetails({
                         ? "bg-green-100 text-green-700 border border-green-200"
                         : "bg-green-900/30 text-green-400 border border-green-800")
                 }>
-                  {order.status === 'pending' ? 'Готовится' : order.status === 'delivering' ? 'Доставляется' : order.status}
+                  {order.status === 'pending' ? t('orders.status.pending') : order.status === 'delivering' ? t('orders.status.delivering') : order.status}
                 </span>
               </div>
 
@@ -168,7 +170,7 @@ export default function CartDetails({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   <span className="font-bold text-sm">
-                    Время ожидания: {order.estimated_time}
+                    {t('orders.estimatedTime')} {order.estimated_time}
                   </span>
                 </div>
               )}
@@ -191,10 +193,10 @@ export default function CartDetails({
                       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                     />
                     <Marker position={RESTAURANT_POS} icon={restaurantIcon}>
-                      <Popup>Ресторан (KY Sushi)</Popup>
+                      <Popup>{t('orders.restaurant')} (KY Sushi)</Popup>
                     </Marker>
                     <Marker position={[order.latitude, order.longitude]} icon={clientIcon}>
-                      <Popup>Клиент</Popup>
+                      <Popup>{t('orders.client')}</Popup>
                     </Marker>
                     <Polyline
                       positions={[RESTAURANT_POS, [order.latitude, order.longitude]]}
@@ -219,7 +221,7 @@ export default function CartDetails({
                       : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
                       }`}
                   >
-                    Открыть в Яндекс
+                    {t('orders.openInYandex')}
                   </a>
                   <a
                     href={`https://www.google.com/maps/dir/?api=1&origin=${RESTAURANT_POS[0]},${RESTAURANT_POS[1]}&destination=${order.latitude},${order.longitude}`}
@@ -230,7 +232,7 @@ export default function CartDetails({
                       : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
                       }`}
                   >
-                    Открыть в Google
+                    {t('orders.openInGoogle')}
                   </a>
                 </div>
               )}
@@ -249,7 +251,7 @@ export default function CartDetails({
                     </svg>
                   )}
                   <span className="font-medium">
-                    {order.delivery_type === 'delivery' ? 'Доставка' : 'Самовывоз'}
+                    {order.delivery_type === 'delivery' ? t('checkout.delivery') : t('checkout.pickup')}
                   </span>
                 </div>
                 {order.address_text && (
@@ -286,7 +288,7 @@ export default function CartDetails({
                       : 'bg-red-900/30 text-red-400 border border-red-800 hover:bg-red-900/50'
                       }`}
                   >
-                    Отменить заказ
+                    {t('orders.cancelOrder')}
                   </button>
                 )}
               </div>
@@ -309,7 +311,7 @@ export default function CartDetails({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
             </div>
-            Товары в корзине
+            {t('cart.itemsInCart')}
             <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${theme === 'light' ? 'bg-red-100 text-red-600' : 'bg-red-500/20 text-red-400'
               }`}>{cart.items.length}</span>
           </h2>
@@ -333,7 +335,7 @@ export default function CartDetails({
                     {item.product.name}
                   </h4>
                   <div className="text-red-500 font-bold text-sm mt-0.5">
-                    {(item.product.price * item.quantity).toLocaleString("ru-RU")} сум
+                    {(item.price * item.quantity).toLocaleString("ru-RU")} сум
                   </div>
                 </div>
 
@@ -394,9 +396,9 @@ export default function CartDetails({
             <div className="flex justify-between items-center">
               <div>
                 <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-                  }`}>Итого:</span>
+                  }`}>{t('cart.total')}</span>
                 <span className={`ml-1 text-xs ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'
-                  }`}>({cart.items.length} тов.)</span>
+                  }`}>({cart.items.length} {t('cart.items')})</span>
               </div>
               <span className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-red-600">
                 {itemsTotal.toLocaleString('ru-RU')} сум

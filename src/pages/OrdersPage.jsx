@@ -6,9 +6,11 @@ import AddressMapModal from "../components/AddressMapModal";
 import PickupPointModal from "../components/PickupPointModal";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function OrdersPage({ initData, onRefresh }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [cart, setCart] = useState(null);
   const [loadingCart, setLoadingCart] = useState(false);
 
@@ -91,7 +93,7 @@ export default function OrdersPage({ initData, onRefresh }) {
       setErrorMessage(""); // Clear errors on success
     } catch (e) {
       console.error("loadCart failed:", e.message);
-      setErrorMessage(`Ошибка загрузки: ${e.message}`);
+      setErrorMessage(t('errors.loadingError') + `: ${e.message}`);
     } finally {
       setLoadingCart(false);
     }
@@ -130,7 +132,7 @@ export default function OrdersPage({ initData, onRefresh }) {
       if (onRefresh) onRefresh();
     } catch (e) {
       console.error("Quantity change error:", e.message);
-      setErrorMessage(`Ошибка: ${e.message}`);
+      setErrorMessage(t('errors.error') + `: ${e.message}`);
     }
   }
 
@@ -157,13 +159,13 @@ export default function OrdersPage({ initData, onRefresh }) {
       if (onRefresh) onRefresh();
     } catch (e) {
       console.error("Delivery type error:", e.message);
-      setErrorMessage(`Ошибка: ${e.message}`);
+      setErrorMessage(t('errors.error') + `: ${e.message}`);
     }
   }
 
   async function handleUpdateDelivery(type, newAddressText, newCoords) {
     if (!initData || !newCoords) {
-      setErrorMessage("Выберите адрес доставки");
+      setErrorMessage(t('checkout.selectAddress'));
       return;
     }
 
@@ -197,7 +199,7 @@ export default function OrdersPage({ initData, onRefresh }) {
       if (onRefresh) onRefresh();
     } catch (e) {
       console.error("Update delivery error:", e.message);
-      setErrorMessage(`Ошибка: ${e.message}`);
+      setErrorMessage(t('errors.error') + `: ${e.message}`);
     }
   }
 
@@ -217,17 +219,17 @@ export default function OrdersPage({ initData, onRefresh }) {
 
   async function handleCheckout() {
     if (!initData || !cart) {
-      setErrorMessage("Нет корзины");
+      setErrorMessage(t('errors.noCart'));
       return;
     }
 
     if (!cart.items || cart.items.length === 0) {
-      setErrorMessage("Корзина пуста. Добавьте товары перед оформлением заказа.");
+      setErrorMessage(t('cart.emptyCheckout'));
       return;
     }
 
     if (!addressText || !coords) {
-      setErrorMessage("Пожалуйста, укажите адрес доставки");
+      setErrorMessage(t('checkout.pleaseSelectAddress'));
       return;
     }
 
@@ -247,8 +249,8 @@ export default function OrdersPage({ initData, onRefresh }) {
 
       const msg =
         deliveryType === "pickup"
-          ? "Заказ успешно оформлен. Вы можете забрать его в пункте самовывоза."
-          : "Заказ успешно оформлен. Курьер доставит ваш заказ по указанному адресу.";
+          ? t('orders.successPickup')
+          : t('orders.successDelivery');
 
       setSuccessMessage(msg);
       setErrorMessage("");
@@ -273,7 +275,7 @@ export default function OrdersPage({ initData, onRefresh }) {
       if (onRefresh) onRefresh();
     } catch (e) {
       console.error("checkout error:", e.message);
-      setErrorMessage(`Ошибка при оформлении заказа: ${e.message}`);
+      setErrorMessage(t('errors.checkoutError') + `: ${e.message}`);
     }
   }
 
@@ -290,7 +292,7 @@ export default function OrdersPage({ initData, onRefresh }) {
         method: "POST",
         body: {
           order_id: order.id,
-          reason: "Отмена пользователем" // Можно добавить modal для ввода причины
+          reason: t('orders.canceledByUser') // Можно добавить modal для ввода причины
         },
       });
 
@@ -305,13 +307,13 @@ export default function OrdersPage({ initData, onRefresh }) {
       }
 
       // Показываем сообщение от сервера или дефолтное
-      setSuccessMessage(response.message || "Запрос на отмену отправлен");
+      setSuccessMessage(response.message || t('orders.cancelRequestSent'));
 
       if (onRefresh) onRefresh();
 
     } catch (e) {
       console.error("cancel order error:", e.message);
-      setErrorMessage(`Ошибка при отмене заказа: ${e.message}`);
+      setErrorMessage(t('orders.cancelError') + `: ${e.message}`);
     }
   }
 
@@ -324,7 +326,7 @@ export default function OrdersPage({ initData, onRefresh }) {
         method: "POST",
         body: {
           order_item_id: orderItemId,
-          reason: "Отмена пользователем"
+          reason: t('orders.canceledByUser')
         },
       });
 
@@ -341,7 +343,7 @@ export default function OrdersPage({ initData, onRefresh }) {
       if (onRefresh) onRefresh();
     } catch (e) {
       console.error("cancel item error:", e.message);
-      setErrorMessage(`Ошибка при отказе от товара: ${e.message}`);
+      setErrorMessage(t('errors.cancelItemError') + `: ${e.message}`);
     }
   }
 
@@ -366,7 +368,7 @@ export default function OrdersPage({ initData, onRefresh }) {
               </svg>
             </div>
             <h1 className={`text-xl font-bold ${theme === 'light' ? 'text-gray-900' : 'text-white'
-              }`}>Оформление заказа</h1>
+              }`}>{t('checkout.title')}</h1>
           </div>
         </div>
 

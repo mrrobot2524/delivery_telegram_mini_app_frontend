@@ -1,6 +1,7 @@
 import React from "react";
 import { TbUser, TbBell, TbMenu2 } from "react-icons/tb";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function Header({
   deliveryType,
@@ -11,6 +12,7 @@ export default function Header({
   notificationsCount = 0,
 }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   // Японский орнамент в виде волн
   const wavePattern = (
     <svg className="absolute top-0 left-0 w-full h-2" viewBox="0 0 1200 120" preserveAspectRatio="none">
@@ -20,25 +22,23 @@ export default function Header({
     </svg>
   );
   const typeLabel =
-    deliveryType === "delivery" ? "Доставка" : "Самовывоз";
+    deliveryType === "delivery" ? t('checkout.delivery') : t('checkout.pickup');
 
   const showAddress = Boolean(addressText);
 
   return (
-    <header className={`flex justify-between items-center mb-4 py-3 px-1 relative overflow-hidden transition-all duration-300 rounded-2xl ${
-      theme === 'light' 
-        ? 'bg-white/80 backdrop-blur-md shadow-lg border border-gray-100' 
-        : 'glass-effect'
-    }`}>
+    <header className={`flex justify-between items-center mb-4 py-3 px-1 relative overflow-hidden transition-all duration-300 rounded-2xl ${theme === 'light'
+      ? 'bg-white/80 backdrop-blur-md shadow-lg border border-gray-100'
+      : 'glass-effect'
+      }`}>
       {/* Декоративная волна */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-red-500 via-red-400 to-red-500"></div>
-      
+
       <button
         type="button"
         onClick={onOpenOrderTypeModal}
-        className={`flex items-center gap-3 max-w-[70%] text-sm z-10 group ${
-          theme === 'light' ? 'text-gray-800' : 'text-white'
-        }`}
+        className={`flex items-center gap-3 max-w-[70%] text-sm z-10 group ${theme === 'light' ? 'text-gray-800' : 'text-white'
+          }`}
       >
         <div className="relative">
           <div className="w-11 h-11 bg-gradient-to-br from-red-500 to-red-600 rounded-xl flex items-center justify-center shadow-lg shadow-red-500/30 group-hover:shadow-red-500/50 transition-all duration-300 group-hover:scale-105">
@@ -49,17 +49,20 @@ export default function Header({
         </div>
         <div className="flex flex-col">
           <span className="font-bold text-red-500 group-hover:text-red-400 transition-colors">{typeLabel}</span>
-          {showAddress && (
-            <span className={`text-xs line-clamp-1 ${
-              theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-            }`}>
+          {showAddress ? (
+            <span className={`text-xs line-clamp-1 ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
+              }`}>
               {addressText}
+            </span>
+          ) : (
+            <span className={`text-xs ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
+              }`}>
+              {t('profile.callUs')}
             </span>
           )}
         </div>
-        <svg className={`w-4 h-4 transition-colors ${
-          theme === 'light' ? 'text-gray-400' : 'text-gray-500'
-        }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className={`w-4 h-4 transition-colors ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'
+          }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
       </button>
@@ -68,11 +71,10 @@ export default function Header({
         <button
           type="button"
           onClick={onOpenNotifications}
-          className={`relative w-10 h-10 flex justify-center items-center rounded-xl transition-all duration-300 ${
-            theme === 'light'
-              ? 'bg-gray-100 hover:bg-red-500 text-gray-600 hover:text-white'
-              : 'bg-white/10 hover:bg-red-500 text-white'
-          }`}
+          className={`relative w-10 h-10 flex justify-center items-center rounded-xl transition-all duration-300 ${theme === 'light'
+            ? 'bg-gray-100 hover:bg-red-500 text-gray-600 hover:text-white'
+            : 'bg-white/10 hover:bg-red-500 text-white'
+            }`}
         >
           <TbBell className="w-5 h-5" />
           {/* Бейдж уведомлений */}
@@ -85,11 +87,10 @@ export default function Header({
         <button
           type="button"
           onClick={onOpenMenu}
-          className={`w-10 h-10 flex justify-center items-center rounded-xl transition-all duration-300 ${
-            theme === 'light'
-              ? 'bg-gray-100 hover:bg-red-500 text-gray-600 hover:text-white'
-              : 'bg-white/10 hover:bg-red-500 text-white'
-          }`}
+          className={`w-10 h-10 flex justify-center items-center rounded-xl transition-all duration-300 ${theme === 'light'
+            ? 'bg-gray-100 hover:bg-red-500 text-gray-600 hover:text-white'
+            : 'bg-white/10 hover:bg-red-500 text-white'
+            }`}
         >
           <TbMenu2 className="w-5 h-5" />
         </button>

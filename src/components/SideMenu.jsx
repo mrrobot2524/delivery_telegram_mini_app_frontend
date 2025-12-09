@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { apiFetch } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
   const { theme, toggleTheme } = useTheme();
+  const { language, changeLanguage, languages, t } = useLanguage();
   const [menuData, setMenuData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -28,19 +31,19 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
   // Функция для получения названия пункта меню с учетом данных
   const getMenuTitle = (title, type) => {
     if (!menuData) return title;
-    
+
     switch (type) {
       case 'branches':
-        return menuData.branches_count > 0 
-          ? `${title} (${menuData.branches_count})` 
+        return menuData.branches_count > 0
+          ? `${title} (${menuData.branches_count})`
           : title;
       case 'promotions':
-        return menuData.promotions_count > 0 
-          ? `${title} (${menuData.promotions_count})` 
+        return menuData.promotions_count > 0
+          ? `${title} (${menuData.promotions_count})`
           : title;
       case 'vacancies':
-        return menuData.vacancies_count > 0 
-          ? `${title} (${menuData.vacancies_count})` 
+        return menuData.vacancies_count > 0
+          ? `${title} (${menuData.vacancies_count})`
           : title;
       default:
         return title;
@@ -84,25 +87,25 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
 
   // Пункты меню, которые всегда отображаются
   const staticMenuItems = [
-    { id: 'menu', title: 'Меню', type: 'static' },
-    { id: 'promotions', title: 'Акции', type: 'promotions' },
-    { id: 'branches', title: 'Филиалы', type: 'branches' },
+    { id: 'menu', title: t('sideMenu.menu'), type: 'static' },
+    { id: 'promotions', title: t('sideMenu.promotions'), type: 'promotions' },
+    { id: 'branches', title: t('sideMenu.branches'), type: 'branches' },
   ];
 
   // Контентные страницы из бэкенда
-  const contentPages = menuData?.content_pages 
+  const contentPages = menuData?.content_pages
     ? Object.entries(menuData.content_pages).map(([key, page]) => ({
-        id: key,
-        title: page.title,
-        type: 'content',
-        hasContent: page.has_content
-      }))
+      id: key,
+      title: page.title,
+      type: 'content',
+      hasContent: page.has_content
+    }))
     : [];
 
   // Дополнительные пункты меню
   const additionalMenuItems = [
-    { id: 'vacancies', title: 'Вакансии', type: 'vacancies' },
-    { id: 'mobile_app', title: 'Мобильное приложение', type: 'content' },
+    { id: 'vacancies', title: t('sideMenu.vacancies'), type: 'vacancies' },
+    // { id: 'mobile_app', title: t('sideMenu.mobileApp'), type: 'content' }, // Закомментировано по запросу
   ];
 
   // Все пункты меню
@@ -119,42 +122,37 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
       {/* панель, выезжающая справа */}
       <div
         className={
-          `flex h-full w-[80%] max-w-sm flex-col transform transition-transform duration-300 shadow-2xl ${
-            theme === 'light'
-              ? 'bg-gradient-to-b from-white to-gray-50'
-              : 'bg-gradient-to-b from-gray-800 to-gray-900'
+          `flex h-full w-[80%] max-w-sm flex-col transform transition-transform duration-300 shadow-2xl ${theme === 'light'
+            ? 'bg-gradient-to-b from-white to-gray-50'
+            : 'bg-gradient-to-b from-gray-800 to-gray-900'
           } ` +
           (isOpen ? "translate-x-20" : "translate-x-full")
         }
       >
         {/* Шапка */}
-        <div className={`flex justify-between items-center px-5 pt-5 pb-4 border-b ${
-          theme === 'light' ? 'border-gray-200' : 'border-gray-700'
-        }`}>
+        <div className={`flex justify-between items-center px-5 pt-5 pb-4 border-b ${theme === 'light' ? 'border-gray-200' : 'border-gray-700'
+          }`}>
           <div className="flex items-center gap-3">
-            <div className={`p-2.5 rounded-xl ${
-              theme === 'light' 
-                ? 'bg-gradient-to-br from-red-100 to-red-50' 
-                : 'bg-gradient-to-br from-red-500/20 to-red-600/10'
-            }`}>
+            <div className={`p-2.5 rounded-xl ${theme === 'light'
+              ? 'bg-gradient-to-br from-red-100 to-red-50'
+              : 'bg-gradient-to-br from-red-500/20 to-red-600/10'
+              }`}>
               <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </div>
-            <h2 className={`font-bold text-xl ${
-              theme === 'light' ? 'text-gray-900' : 'text-white'
-            }`}>
-              Меню
+            <h2 className={`font-bold text-xl ${theme === 'light' ? 'text-gray-900' : 'text-white'
+              }`}>
+              {t('nav.menu')}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className={`p-2 rounded-xl transition-colors duration-200 ${
-              theme === 'light' 
-                ? 'text-gray-400 hover:text-gray-600 hover:bg-gray-100' 
-                : 'text-gray-400 hover:text-white hover:bg-gray-700'
-            }`}
+            className={`p-2 rounded-xl transition-colors duration-200 ${theme === 'light'
+              ? 'text-gray-400 hover:text-gray-600 hover:bg-gray-100'
+              : 'text-gray-400 hover:text-white hover:bg-gray-700'
+              }`}
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -179,29 +177,25 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
                     key={item.id}
                     type="button"
                     onClick={() => onMenuItemClick && onMenuItemClick(item)}
-                    className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl w-full text-left mb-1 transition-all duration-200 group ${
-                      theme === 'light'
-                        ? 'hover:bg-gray-100 active:bg-gray-200'
-                        : 'hover:bg-gray-700/50 active:bg-gray-700'
-                    }`}
+                    className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl w-full text-left mb-1 transition-all duration-200 group ${theme === 'light'
+                      ? 'hover:bg-gray-100 active:bg-gray-200'
+                      : 'hover:bg-gray-700/50 active:bg-gray-700'
+                      }`}
                   >
-                    <div className={`p-2 rounded-xl transition-colors ${
-                      theme === 'light'
-                        ? 'bg-gray-100 text-gray-600 group-hover:bg-red-100 group-hover:text-red-500'
-                        : 'bg-gray-700/50 text-gray-400 group-hover:bg-red-500/20 group-hover:text-red-400'
-                    }`}>
+                    <div className={`p-2 rounded-xl transition-colors ${theme === 'light'
+                      ? 'bg-gray-100 text-gray-600 group-hover:bg-red-100 group-hover:text-red-500'
+                      : 'bg-gray-700/50 text-gray-400 group-hover:bg-red-500/20 group-hover:text-red-400'
+                      }`}>
                       {menuIcons[item.id] || menuIcons[item.type] || menuIcons.content}
                     </div>
-                    <span className={`flex-1 font-medium ${
-                      theme === 'light' ? 'text-gray-800' : 'text-white'
-                    }`}>
+                    <span className={`flex-1 font-medium ${theme === 'light' ? 'text-gray-800' : 'text-white'
+                      }`}>
                       {item.type === 'promotions' || item.type === 'branches' || item.type === 'vacancies'
                         ? getMenuTitle(item.title, item.type)
                         : item.title}
                     </span>
-                    <svg className={`w-5 h-5 transition-transform group-hover:translate-x-1 ${
-                      theme === 'light' ? 'text-gray-400' : 'text-gray-500'
-                    }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className={`w-5 h-5 transition-transform group-hover:translate-x-1 ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'
+                      }`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                   </button>
@@ -209,46 +203,87 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
               </div>
 
               {/* Разделитель */}
-              <div className={`mx-5 my-3 border-t ${
-                theme === 'light' ? 'border-gray-200' : 'border-gray-700'
-              }`}></div>
+              <div className={`mx-5 my-3 border-t ${theme === 'light' ? 'border-gray-200' : 'border-gray-700'
+                }`}></div>
 
               {/* Настройки */}
               <div className="px-3">
                 {/* Язык */}
-                <div className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl ${
-                  theme === 'light' ? 'bg-gray-50' : 'bg-gray-800/30'
-                }`}>
-                  <div className={`p-2 rounded-xl ${
-                    theme === 'light' ? 'bg-white text-gray-600' : 'bg-gray-700/50 text-gray-400'
-                  }`}>
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
-                    </svg>
-                  </div>
-                  <span className={`flex-1 font-medium ${
-                    theme === 'light' ? 'text-gray-800' : 'text-white'
-                  }`}>Язык</span>
-                  <span className={`text-sm ${
-                    theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-                  }`}>Русский</span>
+                <div className="mb-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsLanguageMenuOpen(!isLanguageMenuOpen)}
+                    className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl w-full text-left transition-all duration-200 ${theme === 'light'
+                      ? 'hover:bg-gray-100 active:bg-gray-200'
+                      : 'hover:bg-gray-700/50 active:bg-gray-700'
+                      }`}
+                  >
+                    <div className={`p-2 rounded-xl ${theme === 'light' ? 'bg-white text-gray-600' : 'bg-gray-700/50 text-gray-400'
+                      }`}>
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
+                      </svg>
+                    </div>
+                    <span className={`flex-1 font-medium ${theme === 'light' ? 'text-gray-800' : 'text-white'
+                      }`}>{t('profile.language')}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">
+                        {languages.find(l => l.code === language)?.flag}
+                      </span>
+                      <svg className={`w-4 h-4 transition-transform duration-200 ${isLanguageMenuOpen ? 'rotate-180' : ''
+                        } ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </div>
+                  </button>
+
+                  {/* Выпадающий список языков */}
+                  {isLanguageMenuOpen && (
+                    <div className={`mt-2 ml-4 mr-4 rounded-xl overflow-hidden ${theme === 'light' ? 'bg-gray-50' : 'bg-gray-800/30'
+                      }`}>
+                      {languages.map((lang) => (
+                        <button
+                          key={lang.code}
+                          type="button"
+                          onClick={() => {
+                            changeLanguage(lang.code);
+                            setIsLanguageMenuOpen(false);
+                          }}
+                          className={`flex items-center gap-3 px-4 py-3 w-full text-left transition-colors ${language === lang.code
+                            ? theme === 'light'
+                              ? 'bg-red-50 text-red-600'
+                              : 'bg-red-500/20 text-red-400'
+                            : theme === 'light'
+                              ? 'hover:bg-gray-100 text-gray-700'
+                              : 'hover:bg-gray-700/50 text-gray-300'
+                            }`}
+                        >
+                          <span className="text-xl">{lang.flag}</span>
+                          <span className="flex-1 font-medium">{lang.name}</span>
+                          {language === lang.code && (
+                            <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Тема */}
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl w-full text-left mt-2 transition-all duration-200 ${
-                    theme === 'light'
-                      ? 'hover:bg-gray-100 active:bg-gray-200'
-                      : 'hover:bg-gray-700/50 active:bg-gray-700'
-                  }`}
+                  className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl w-full text-left mt-2 transition-all duration-200 ${theme === 'light'
+                    ? 'hover:bg-gray-100 active:bg-gray-200'
+                    : 'hover:bg-gray-700/50 active:bg-gray-700'
+                    }`}
                 >
-                  <div className={`p-2 rounded-xl ${
-                    theme === 'light' 
-                      ? 'bg-yellow-100 text-yellow-600' 
-                      : 'bg-indigo-500/20 text-indigo-400'
-                  }`}>
+                  <div className={`p-2 rounded-xl ${theme === 'light'
+                    ? 'bg-yellow-100 text-yellow-600'
+                    : 'bg-indigo-500/20 text-indigo-400'
+                    }`}>
                     {theme === 'dark' ? (
                       <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
@@ -259,17 +294,14 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
                       </svg>
                     )}
                   </div>
-                  <span className={`flex-1 font-medium ${
-                    theme === 'light' ? 'text-gray-800' : 'text-white'
-                  }`}>Тема</span>
-                  
+                  <span className={`flex-1 font-medium ${theme === 'light' ? 'text-gray-800' : 'text-white'
+                    }`}>{t('profile.theme')}</span>
+
                   {/* Переключатель */}
-                  <div className={`w-14 h-7 rounded-full p-1 transition-colors duration-300 ${
-                    theme === 'dark' ? 'bg-indigo-600' : 'bg-yellow-400'
-                  }`}>
-                    <div className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform duration-300 flex items-center justify-center ${
-                      theme === 'dark' ? 'translate-x-0' : 'translate-x-7'
+                  <div className={`w-14 h-7 rounded-full p-1 transition-colors duration-300 ${theme === 'dark' ? 'bg-indigo-600' : 'bg-yellow-400'
                     }`}>
+                    <div className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform duration-300 flex items-center justify-center ${theme === 'dark' ? 'translate-x-0' : 'translate-x-7'
+                      }`}>
                       {theme === 'dark' ? (
                         <svg className="w-3 h-3 text-indigo-600" fill="currentColor" viewBox="0 0 20 20">
                           <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
@@ -285,26 +317,22 @@ export default function SideMenu({ isOpen, onClose, onMenuItemClick }) {
               </div>
 
               {/* Телефон */}
-              <div className={`mx-5 mt-4 p-4 rounded-2xl ${
-                theme === 'light'
-                  ? 'bg-gradient-to-br from-red-50 to-orange-50 border border-red-100'
-                  : 'bg-gradient-to-br from-red-500/10 to-orange-500/10 border border-red-500/20'
-              }`}>
+              <div className={`mx-5 mt-4 p-4 rounded-2xl ${theme === 'light'
+                ? 'bg-gradient-to-br from-red-50 to-orange-50 border border-red-100'
+                : 'bg-gradient-to-br from-red-500/10 to-orange-500/10 border border-red-500/20'
+                }`}>
                 <div className="flex items-center gap-3">
-                  <div className={`p-2.5 rounded-xl ${
-                    theme === 'light' ? 'bg-white shadow-sm' : 'bg-gray-800/50'
-                  }`}>
+                  <div className={`p-2.5 rounded-xl ${theme === 'light' ? 'bg-white shadow-sm' : 'bg-gray-800/50'
+                    }`}>
                     <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                     </svg>
                   </div>
                   <div>
-                    <div className={`text-xs ${
-                      theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-                    }`}>Звоните нам</div>
-                    <div className={`font-bold text-lg ${
-                      theme === 'light' ? 'text-gray-900' : 'text-white'
-                    }`}>+998901234567</div>
+                    <div className={`text-xs ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
+                      }`}>{t('profile.callUs')}</div>
+                    <div className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'
+                      }`}>+998901234567</div>
                   </div>
                 </div>
               </div>

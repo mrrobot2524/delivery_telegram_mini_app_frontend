@@ -124,3 +124,21 @@ export const cancellationService = {
         });
     }
 };
+
+/**
+ * API сервисы для работы с доставкой
+ */
+export const deliveryService = {
+    /**
+     * Рассчитать стоимость доставки по координатам
+     * @param {number} latitude 
+     * @param {number} longitude 
+     * @returns {Promise} - { price, distance_km, formatted_price }
+     */
+    calculatePrice: async (latitude, longitude) => {
+        return apiFetch('/api/orders/calculate-delivery/', {
+            method: 'POST',
+            body: { latitude, longitude }
+        });
+    }
+};

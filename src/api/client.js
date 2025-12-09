@@ -27,9 +27,15 @@ export async function apiFetch(path, options = {}) {
   const initData = options.initData !== undefined && options.initData !== null
     ? options.initData
     : (window.Telegram?.WebApp?.initData || null);
-  
+
   if (initData) {
     headers["X-Telegram-Init-Data"] = initData;
+  } else {
+    // Если нет initData, проверяем гостевой ID
+    const guestId = localStorage.getItem('guest_id');
+    if (guestId) {
+      headers["X-Guest-ID"] = guestId;
+    }
   }
 
   const res = await fetch(url, {
@@ -44,4 +50,12 @@ export async function apiFetch(path, options = {}) {
   }
 
   return res.json();
+}
+
+export async function fetchUserNotifications(telegramId, initData) {
+  const params = new URLSearchParams();
+  if (telegramId) {
+    params.append('telegram_id', telegramId);
+  }
+  return apiFetch(`/api/content/user-notifications/?${params.toString()}`, { initData });
 }

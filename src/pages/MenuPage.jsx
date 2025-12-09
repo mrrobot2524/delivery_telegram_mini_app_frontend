@@ -15,9 +15,12 @@ import NotificationsModal from "../components/NotificationsModal";
 import { useTelegram } from "../hooks/useTelegram";
 import { useTheme } from "../contexts/ThemeContext";
 
+import { useNotification } from "../contexts/NotificationContext";
+
 export default function MenuPage({ initData, onRefresh }) {
   const { tg } = useTelegram();
   const { theme } = useTheme();
+  const { unreadCount } = useNotification();
 
   // State
   const [categories, setCategories] = useState([]);
@@ -48,8 +51,7 @@ export default function MenuPage({ initData, onRefresh }) {
   // Side Menu
   const [selectedMenuItem, setSelectedMenuItem] = useState(null);
 
-  // Mock notifications count for Header (can be updated via polling later if needed)
-  const notificationsCount = 0;
+  // Mock notifications count removed, using unreadCount from context
 
   useEffect(() => {
     if (initData) {
@@ -57,6 +59,9 @@ export default function MenuPage({ initData, onRefresh }) {
       loadCart();
     }
   }, [initData]);
+
+  // ... (rest of code)
+
 
   useEffect(() => {
     if (selectedCategoryId) {
@@ -275,12 +280,10 @@ export default function MenuPage({ initData, onRefresh }) {
   }
 
   function handleOpenCheckout(product) {
-    if (!product) {
-      console.warn('MenuPage: handleOpenCheckout called without product');
-      return;
-    }
+    // Если product === null, открываем модалку в режиме корзины
+    // Если product передан, открываем модалку для конкретного товара
     console.log('MenuPage: handleOpenCheckout called with product:', product);
-    setCheckoutProduct(product);
+    setCheckoutProduct(product); // null для режима корзины, объект для режима товара
     setIsCheckoutModalOpen(true);
   }
 
@@ -385,7 +388,7 @@ export default function MenuPage({ initData, onRefresh }) {
           onOpenOrderTypeModal={() => setIsOrderTypeModalOpen(true)}
           onOpenMenu={handleOpenMenu}
           onOpenNotifications={() => setIsNotificationsModalOpen(true)}
-          notificationsCount={notificationsCount}
+          notificationsCount={unreadCount}
         />
 
         <CategoryTabs

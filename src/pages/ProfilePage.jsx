@@ -1,19 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { apiFetch, getMediaUrl } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";
-
-// Статусы заказов
-const STATUS_LABELS = {
-  new: { text: "Новый", color: "bg-blue-500" },
-  preparing: { text: "Готовится", color: "bg-yellow-500" },
-  delivering: { text: "Доставляется", color: "bg-orange-500" },
-  done: { text: "Доставлен", color: "bg-green-500" },
-  canceled: { text: "Отменён", color: "bg-red-500" },
-  cancelled: { text: "Отменён", color: "bg-red-500" },
-};
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function ProfilePage({ initData }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("active");
@@ -44,7 +36,7 @@ export default function ProfilePage({ initData }) {
   }
 
   async function handleCancelOrder(orderId) {
-    if (!confirm("Вы уверены, что хотите отменить заказ?")) return;
+    if (!confirm(t('orders.confirmCancel'))) return;
 
     try {
       setCancelingOrder(orderId);
@@ -58,7 +50,7 @@ export default function ProfilePage({ initData }) {
       await loadUserProfile(initData);
     } catch (error) {
       console.error("Error canceling order:", error);
-      alert("Ошибка при отмене заказа");
+      alert(t('orders.cancelError'));
     } finally {
       setCancelingOrder(null);
     }
@@ -79,7 +71,7 @@ export default function ProfilePage({ initData }) {
           </div>
         </div>
         <p className={`mt-4 text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'
-          }`}>Загрузка профиля...</p>
+          }`}>{t('profile.loading')}</p>
       </div>
     );
   }
@@ -97,7 +89,7 @@ export default function ProfilePage({ initData }) {
           </svg>
         </div>
         <p className={`mt-4 font-medium ${theme === 'light' ? 'text-gray-700' : 'text-gray-300'
-          }`}>Ошибка загрузки данных</p>
+          }`}>{t('profile.loadError')}</p>
       </div>
     );
   }
@@ -121,7 +113,7 @@ export default function ProfilePage({ initData }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold">Профиль</h1>
+          <h1 className="text-2xl font-bold">{t('profile.title')}</h1>
         </div>
 
         {/* Информация о пользователе */}
@@ -185,7 +177,7 @@ export default function ProfilePage({ initData }) {
               </svg>
             </div>
             <div className="text-2xl font-bold text-orange-500">{userData.stats?.orders_count || 0}</div>
-            <div className={`text-sm mt-1 ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>Заказов</div>
+            <div className={`text-sm mt-1 ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>{t('orders.ordersCount')}</div>
           </div>
           <div className={`rounded-2xl p-4 text-center transition-colors duration-300 ${theme === 'light'
             ? 'bg-white shadow-lg shadow-gray-200/50'
@@ -198,7 +190,7 @@ export default function ProfilePage({ initData }) {
               </svg>
             </div>
             <div className="text-2xl font-bold text-red-500">{userData.stats?.favorites_count || 0}</div>
-            <div className={`text-sm mt-1 ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>Избранное</div>
+            <div className={`text-sm mt-1 ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>{t('orders.favoritesCount')}</div>
           </div>
         </div>
 
@@ -219,7 +211,7 @@ export default function ProfilePage({ initData }) {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            Активные
+            {t('orders.activeTab')}
             {activeOrders.length > 0 && (
               <span className={`px-1.5 py-0.5 rounded-full text-xs ${activeTab === "active"
                 ? 'bg-white/20'
@@ -243,7 +235,7 @@ export default function ProfilePage({ initData }) {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            История
+            {t('orders.historyTab')}
           </button>
         </div>
 
@@ -263,9 +255,9 @@ export default function ProfilePage({ initData }) {
                   </svg>
                 </div>
                 <p className={`font-medium ${theme === 'light' ? 'text-gray-600' : 'text-gray-400'
-                  }`}>Нет активных заказов</p>
+                  }`}>{t('orders.noActiveOrders')}</p>
                 <p className={`text-sm mt-1 ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'
-                  }`}>Закажите что-нибудь вкусное!</p>
+                  }`}>{t('orders.noActiveOrdersDesc')}</p>
               </div>
             ) : (
               activeOrders.map((order) => (
@@ -276,6 +268,7 @@ export default function ProfilePage({ initData }) {
                   onCancel={handleCancelOrder}
                   cancelingOrder={cancelingOrder}
                   showCancelButton={true}
+                  t={t}
                 />
               ))
             )
@@ -293,9 +286,9 @@ export default function ProfilePage({ initData }) {
                   </svg>
                 </div>
                 <p className={`font-medium ${theme === 'light' ? 'text-gray-600' : 'text-gray-400'
-                  }`}>История заказов пуста</p>
+                  }`}>{t('orders.noOrdersHistory')}</p>
                 <p className={`text-sm mt-1 ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'
-                  }`}>Здесь будут ваши завершённые заказы</p>
+                  }`}>{t('orders.noOrdersHistoryDesc')}</p>
               </div>
             ) : (
               ordersHistory.map((order) => (
@@ -304,6 +297,7 @@ export default function ProfilePage({ initData }) {
                   order={order}
                   theme={theme}
                   showCancelButton={false}
+                  t={t}
                 />
               ))
             )
@@ -315,9 +309,23 @@ export default function ProfilePage({ initData }) {
 }
 
 // Компонент карточки заказа
-function OrderCard({ order, theme, onCancel, cancelingOrder, showCancelButton }) {
+function OrderCard({ order, theme, onCancel, cancelingOrder, showCancelButton, t }) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const statusInfo = STATUS_LABELS[order.status] || { text: order.status, color: "bg-gray-500" };
+
+  // Функция для получения статуса с переводом
+  const getStatusInfo = (status) => {
+    const statusMap = {
+      new: { text: t('orders.status.pending'), color: "bg-blue-500" },
+      preparing: { text: t('orders.status.preparing'), color: "bg-yellow-500" },
+      delivering: { text: t('orders.status.delivering'), color: "bg-orange-500" },
+      done: { text: t('orders.status.delivered'), color: "bg-green-500" },
+      canceled: { text: t('orders.status.cancelled'), color: "bg-red-500" },
+      cancelled: { text: t('orders.status.cancelled'), color: "bg-red-500" },
+    };
+    return statusMap[status] || { text: status, color: "bg-gray-500" };
+  };
+
+  const statusInfo = getStatusInfo(order.status);
 
   // Debug logging
   useEffect(() => {
@@ -351,7 +359,7 @@ function OrderCard({ order, theme, onCancel, cancelingOrder, showCancelButton })
         <div className="flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`font-bold ${theme === 'light' ? 'text-gray-900' : 'text-white'
-              }`}>Заказ #{order.id}</span>
+              }`}>{t('orders.orderNumber')} #{order.id}</span>
             <span className={`px-2.5 py-1 rounded-lg text-xs font-medium text-white ${statusInfo.color}`}>
               {statusInfo.text}
             </span>
@@ -438,7 +446,7 @@ function OrderCard({ order, theme, onCancel, cancelingOrder, showCancelButton })
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                   </svg>
                 </div>
-                <span className="text-sm font-medium">Самовывоз</span>
+                <span className="text-sm font-medium">{t('checkout.pickup')}</span>
               </>
             ) : (
               <>
@@ -449,7 +457,7 @@ function OrderCard({ order, theme, onCancel, cancelingOrder, showCancelButton })
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
                   </svg>
                 </div>
-                <span className="text-sm font-medium">Доставка</span>
+                <span className="text-sm font-medium">{t('checkout.delivery')}</span>
               </>
             )}
           </div>
@@ -470,14 +478,14 @@ function OrderCard({ order, theme, onCancel, cancelingOrder, showCancelButton })
               {cancelingOrder === order.id ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-2 border-red-400/30 border-t-red-400"></div>
-                  Отмена...
+                  {t('orders.canceling')}
                 </>
               ) : (
                 <>
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
-                  Отменить заказ
+                  {t('orders.cancelOrder')}
                 </>
               )}
             </button>

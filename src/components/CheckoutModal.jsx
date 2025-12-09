@@ -9,6 +9,7 @@ import {
 import L from "leaflet";
 import { apiFetch, getMediaUrl } from "../api/client";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 import {
   useUpdateCart,
   useCheckout,
@@ -88,6 +89,7 @@ export default function CheckoutModal({
   onCartUpdated,
 }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
 
   const [quantity, setQuantity] = useState(1);
   const [deliveryType, setDeliveryType] = useState("pickup");
@@ -107,6 +109,8 @@ export default function CheckoutModal({
   const [paymentStatus, setPaymentStatus] = useState(null); // 'pending', 'success', 'error'
   const [paymentMessage, setPaymentMessage] = useState("");
   const [currentOrderId, setCurrentOrderId] = useState(null);
+  const [calculatedDeliveryPrice, setCalculatedDeliveryPrice] = useState(15000);
+  const [calculatedDistance, setCalculatedDistance] = useState(null);
 
   // React Query мутации (после объявления states)
   const updateCartMutation = useUpdateCart();
@@ -128,7 +132,7 @@ export default function CheckoutModal({
 
     // Проверка зоны
     if (!isInDeliveryZone(addr.latitude, addr.longitude)) {
-      setErrorMessage("К сожалению, доставка за пределы Джизакской области не осуществляется");
+      setErrorMessage(t('checkout.outOfZone'));
     } else {
       setErrorMessage("");
     }
@@ -154,6 +158,31 @@ export default function CheckoutModal({
     }
   }, [cartItem, isOpen]);
 
+  // Dynamic Delivery Price Calculation
+  useEffect(() => {
+    if (deliveryType === "delivery" && coords) {
+      apiFetch("/api/orders/calculate-delivery/", {
+        method: "POST",
+        body: { latitude: coords.lat, longitude: coords.lng },
+      })
+        .then((res) => {
+          if (res.price !== undefined) {
+            setCalculatedDeliveryPrice(res.price);
+            setCalculatedDistance(res.distance);
+          }
+        })
+        .catch((err) => console.error("Price calculation error:", err));
+    } else {
+      // Reset to base price if not delivery or no coords
+      // But maybe we should fetch the base price from settings? 
+      // For now keep hardcoded fallback or wait for first fetch
+      if (deliveryType !== "delivery") {
+        setCalculatedDeliveryPrice(15000);
+        setCalculatedDistance(null);
+      }
+    }
+  }, [coords, deliveryType]);
+
   // Для режима корзины проверяем есть ли товары, для режима продукта - есть ли product
   if (!isOpen) return null;
   if (isCartMode && cartItems.length === 0) return null;
@@ -161,7 +190,7 @@ export default function CheckoutModal({
 
   // Расчёт цены
   const itemPrice = isCartMode ? cartItemsTotal : (displayProduct.price * displayQuantity);
-  const deliveryCost = deliveryType === "delivery" ? 15000 : 0;
+  const deliveryCost = deliveryType === "delivery" ? calculatedDeliveryPrice : 0;
   const totalPrice = itemPrice + deliveryCost;
 
   const selectedPickup = PICKUP_POINTS.find(p => p.id === selectedPickupId);
@@ -212,7 +241,7 @@ export default function CheckoutModal({
 
     // Проверка зоны доставки
     if (!isInDeliveryZone(s.lat, s.lon)) {
-      setErrorMessage("К сожалению, доставка за пределы Джизакской области не осуществляется");
+      setErrorMessage(t('checkout.outOfZone'));
     } else {
       setErrorMessage("");
     }
@@ -249,7 +278,7 @@ export default function CheckoutModal({
 
             // Проверка зоны доставки
             if (!isInDeliveryZone(newCoords.lat, newCoords.lng)) {
-              setErrorMessage("К сожалению, доставка за пределы Джизакской области не осуществляется");
+              setErrorMessage(t('checkout.outOfZone'));
             } else {
               setErrorMessage("");
             }
@@ -321,19 +350,19 @@ export default function CheckoutModal({
 
     if (deliveryType === "pickup") {
       if (!selectedPickup) {
-        setErrorMessage("Выберите пункт самовывоза");
+        setErrorMessage(t('checkout.selectPickupPoint'));
         return;
       }
       finalAddress = selectedPickup.address;
       finalCoords = { lat: selectedPickup.lat, lng: selectedPickup.lng };
     } else {
       if (!coords || !addressText) {
-        setErrorMessage("Укажите адрес доставки");
+        setErrorMessage(t('checkout.selectAddress'));
         return;
       }
       // Проверка зоны доставки
       if (!isInDeliveryZone(coords.lat, coords.lng)) {
-        setErrorMessage("К сожалению, доставка за пределы Джизакской области не осуществляется");
+        setErrorMessage(t('checkout.outOfZone'));
         return;
       }
       finalAddress = addressText;
@@ -375,7 +404,7 @@ export default function CheckoutModal({
       console.log("Checking: orderId?", orderId);
 
       // Если выбрана онлайн оплата, инициируем платёж
-      if (paymentMethod === "online" && orderId) {
+      if ((paymentMethod === "online" || paymentMethod === "payme" || paymentMethod === "click") && orderId) {
         console.log("✓ Step 3: ONLINE PAYMENT FLOW START");
         console.log("  paymentMethod:", paymentMethod);
         console.log("  orderId:", orderId);
@@ -387,7 +416,10 @@ export default function CheckoutModal({
 
         try {
           console.log("📝 Step 3a: Initiating payment session...");
-          const paymentResponse = await initiatePaymentMutation.mutateAsync(orderId);
+          const paymentResponse = await initiatePaymentMutation.mutateAsync({
+            orderId,
+            provider: paymentMethod
+          });
 
           console.log("✅ Step 3a COMPLETE: Payment initiated");
           console.log("  Response:", paymentResponse);
@@ -524,7 +556,7 @@ export default function CheckoutModal({
     <>
       {/* Backdrop for Desktop */}
       <div
-        className="hidden md:block fixed inset-0 bg-black/60 backdrop-blur-sm z-[90]"
+        className="hidden md:block z-[90] fixed inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
       />
 
@@ -559,7 +591,7 @@ export default function CheckoutModal({
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-[16px] tracking-wide">KYOTO SUSHI</span>
-              <span className="text-[11px] text-red-200/80">Оформление заказа</span>
+              <span className="text-[11px] text-red-200/80">{t('checkout.title')}</span>
             </div>
           </div>
           <button
@@ -567,10 +599,10 @@ export default function CheckoutModal({
             onClick={onClose}
             disabled={paymentStatus === "pending"}
             className={`flex justify-center items-center backdrop-blur-sm rounded-xl w-10 h-10 transition-all duration-200 shadow-lg ${paymentStatus === "pending"
-                ? "bg-gray-400/15 cursor-not-allowed opacity-50"
-                : "bg-white/15 hover:bg-white/25"
+              ? "bg-gray-400/15 cursor-not-allowed opacity-50"
+              : "bg-white/15 hover:bg-white/25"
               }`}
-            title={paymentStatus === "pending" ? "Дождитесь завершения платежа" : "Закрыть"}
+            title={paymentStatus === "pending" ? t('checkout.waitPayment') : t('common.close')}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -594,9 +626,9 @@ export default function CheckoutModal({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                     </svg>
                   </div>
-                  <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>Ваш заказ</h3>
+                  <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{t('checkout.yourOrder')}</h3>
                   <span className="bg-red-500/20 ml-auto px-2 py-0.5 rounded-full font-medium text-red-500 text-xs">
-                    {cartItems.length} тов.
+                    {cartItems.length} {t('cart.items')}
                   </span>
                 </div>
                 {cartItems.map((item, index) => (
@@ -615,10 +647,35 @@ export default function CheckoutModal({
                       />
                     )}
                     <div className="flex-1 min-w-0">
-                      <h4 className={`font-medium text-sm truncate ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{item.product.name}</h4>
-                      <div className="mt-0.5 font-bold text-red-500 text-sm">
-                        {(item.product.price * item.quantity).toLocaleString("ru-RU")} сум
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className={`font-medium text-sm truncate ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>
+                          {item.product.name}
+                        </h4>
+                        {/* Бейдж акции */}
+                        {item.product.has_promotion && item.product.promotion_info?.discount_type === 'percentage' && (
+                          <div className="flex-shrink-0 px-1.5 py-0.5 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 rounded shadow-md">
+                            <span className="text-[9px] font-extrabold text-white">
+                              🔥-{item.product.promotion_info.discount_value}%
+                            </span>
+                          </div>
+                        )}
                       </div>
+
+                      {/* Цены */}
+                      {item.product.has_promotion ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-gray-400 line-through">
+                            {(item.product.price * item.quantity).toLocaleString("ru-RU")}
+                          </span>
+                          <span className="font-bold text-sm text-red-500">
+                            {(item.price * item.quantity).toLocaleString("ru-RU")} {t('common.sum')}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="font-bold text-sm text-red-500">
+                          {(item.price * item.quantity).toLocaleString("ru-RU")} {t('common.sum')}
+                        </div>
+                      )}
                     </div>
                     {/* Кнопки изменения количества */}
                     <div className={`flex items-center gap-2 rounded-xl p-1 ${theme === 'light' ? 'bg-gray-100' : 'bg-gray-800/80'
@@ -663,26 +720,64 @@ export default function CheckoutModal({
                         alt={displayProduct.name}
                         className="shadow-xl rounded-2xl w-24 h-24 object-cover"
                       />
+                      {/* Бейдж акции на изображении */}
+                      {displayProduct.has_promotion && displayProduct.promotion_info?.discount_type === 'percentage' && (
+                        <div className="absolute -top-2 -left-2 px-2 py-1 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 rounded-lg shadow-lg animate-pulse">
+                          <span className="text-[10px] font-extrabold text-white">
+                            🔥-{displayProduct.promotion_info.discount_value}%
+                          </span>
+                        </div>
+                      )}
                       <div className="-right-2 -bottom-2 absolute bg-gradient-to-r from-red-500 to-red-600 shadow-lg px-2 py-1 rounded-lg">
-                        <span className="font-bold text-white text-xs">{displayQuantity} шт</span>
+                        <span className="font-bold text-white text-xs">{displayQuantity} {t('checkout.quantity')}</span>
                       </div>
                     </div>
                   )}
                   <div className="flex-1">
-                    <h3 className={`font-bold text-lg leading-tight ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{displayProduct.name}</h3>
-                    <div className="flex items-baseline gap-1 mt-2">
-                      <span className="font-bold text-red-500 text-2xl">
-                        {displayProduct.price.toLocaleString("ru-RU")}
-                      </span>
-                      <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>сум</span>
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className={`font-bold text-lg leading-tight flex-1 ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>
+                        {displayProduct.name}
+                      </h3>
+                      {/* Бейдж акции рядом с названием */}
+                      {displayProduct.has_promotion && displayProduct.promotion_info?.discount_type === 'percentage' && (
+                        <div className="flex-shrink-0 px-2 py-1 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 rounded shadow-md">
+                          <span className="text-[9px] font-extrabold text-white">
+                            🔥-{displayProduct.promotion_info.discount_value}%
+                          </span>
+                        </div>
+                      )}
                     </div>
+
+                    {/* Цены с учетом акции */}
+                    {displayProduct.has_promotion ? (
+                      <div className="mt-2">
+                        {/* Старая цена */}
+                        <div className="text-xs text-gray-400 line-through">
+                          {displayProduct.price.toLocaleString("ru-RU")} {t('common.sum')}
+                        </div>
+                        {/* Новая цена */}
+                        <div className="flex items-baseline gap-1">
+                          <span className="font-bold text-red-500 text-2xl">
+                            {displayProduct.discounted_price.toLocaleString("ru-RU")}
+                          </span>
+                          <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>{t('common.sum')}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-baseline gap-1 mt-2">
+                        <span className="font-bold text-red-500 text-2xl">
+                          {displayProduct.price.toLocaleString("ru-RU")}
+                        </span>
+                        <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>{t('common.sum')}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Количество */}
                 <div className={`flex items-center justify-between mt-4 pt-4 border-t ${theme === 'light' ? 'border-gray-200' : 'border-gray-700/50'
                   }`}>
-                  <span className={`font-medium ${theme === 'light' ? 'text-gray-700' : 'text-gray-300'}`}>Количество:</span>
+                  <span className={`font-medium ${theme === 'light' ? 'text-gray-700' : 'text-gray-300'}`}>{t('checkout.quantityLabel')}</span>
                   <div className={`flex items-center gap-3 rounded-xl p-1 ${theme === 'light' ? 'bg-gray-100' : 'bg-gray-800/80'
                     }`}>
                     <button
@@ -727,7 +822,7 @@ export default function CheckoutModal({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                 </svg>
               </div>
-              <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>Способ получения</h3>
+              <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{t('checkout.deliveryMethod')}</h3>
             </div>
             <div className="gap-3 grid grid-cols-2">
               <button
@@ -755,8 +850,8 @@ export default function CheckoutModal({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                   </svg>
                 </div>
-                <span className={`font-semibold ${deliveryType === "pickup" ? (theme === 'light' ? 'text-gray-900' : 'text-white') : ''}`}>Самовывоз</span>
-                <span className="mt-1 font-medium text-green-500 text-xs">Бесплатно</span>
+                <span className={`font-semibold ${deliveryType === "pickup" ? (theme === 'light' ? 'text-gray-900' : 'text-white') : ''}`}>{t('checkout.pickup')}</span>
+                <span className="mt-1 font-medium text-green-500 text-xs">{t('common.free')}</span>
               </button>
               <button
                 type="button"
@@ -783,8 +878,11 @@ export default function CheckoutModal({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
                   </svg>
                 </div>
-                <span className={`font-semibold ${deliveryType === "delivery" ? (theme === 'light' ? 'text-gray-900' : 'text-white') : ''}`}>Доставка</span>
-                <span className="mt-1 font-medium text-amber-500 text-xs">15 000 сум</span>
+                <span className={`font-semibold ${deliveryType === "delivery" ? (theme === 'light' ? 'text-gray-900' : 'text-white') : ''}`}>{t('checkout.delivery')}</span>
+                <span className="mt-1 font-medium text-amber-500 text-xs">
+                  {calculatedDeliveryPrice.toLocaleString("ru-RU")} {t('common.sum')}
+                  {calculatedDistance && ` (~${calculatedDistance} км)`}
+                </span>
               </button>
             </div>
           </div>
@@ -900,14 +998,14 @@ export default function CheckoutModal({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => handleSearchChange(e.target.value)}
-                      placeholder="Введите адрес..."
+                      placeholder={t('checkout.searchAddress')}
                       className={`w-full border-2 rounded-xl pl-11 pr-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all ${theme === 'light'
                         ? 'bg-gray-50 border-gray-200 text-gray-900 placeholder-gray-400'
                         : 'bg-gray-800/60 border-gray-700 text-white placeholder-gray-500'
                         }`}
                     />
                     {suggestions.length > 0 && (
-                      <div className={`absolute z-50 w-full border-2 rounded-xl mt-2 shadow-2xl max-h-48 overflow-y-auto scrollbar-hide ${theme === 'light'
+                      <div className={`absolute z-9999 w-full border-2 rounded-xl mt-2 shadow-2xl max-h-48 overflow-y-auto scrollbar-hide ${theme === 'light'
                         ? 'bg-white border-gray-200'
                         : 'bg-gray-800 border-gray-700'
                         }`}>
@@ -974,7 +1072,7 @@ export default function CheckoutModal({
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                           </svg>
                         </div>
-                        <span className="font-medium">Определить моё местоположение</span>
+                        <span className="font-medium">{t('checkout.detectLocation')}</span>
                       </>
                     )}
                   </button>
@@ -1031,7 +1129,7 @@ export default function CheckoutModal({
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                   </svg>
                 </div>
-                <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>Промокод</h3>
+                <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{t('checkout.promoCode')}</h3>
               </div>
               <PromoCodeInput
                 onApply={(result) => {
@@ -1055,9 +1153,9 @@ export default function CheckoutModal({
                     <svg className={`w-5 h-5 ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                     </svg>
-                    <span>Товары ({cartItems.length} шт.)</span>
+                    <span>{t('cart.title')} ({cartItems.length} {t('checkout.quantity')})</span>
                   </div>
-                  <span className={`font-semibold ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{itemPrice.toLocaleString("ru-RU")} сум</span>
+                  <span className={`font-semibold ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{itemPrice.toLocaleString("ru-RU")} {t('common.sum')}</span>
                 </div>
               ) : (
                 <div className={`flex justify-between items-center ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
@@ -1067,7 +1165,7 @@ export default function CheckoutModal({
                     </svg>
                     <span>{displayProduct.name} × {displayQuantity}</span>
                   </div>
-                  <span className={`font-semibold ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{itemPrice.toLocaleString("ru-RU")} сум</span>
+                  <span className={`font-semibold ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{itemPrice.toLocaleString("ru-RU")} {t('common.sum')}</span>
                 </div>
               )}
               <div className={`flex justify-between items-center ${theme === 'light' ? 'text-gray-600' : 'text-gray-300'}`}>
@@ -1075,10 +1173,10 @@ export default function CheckoutModal({
                   <svg className={`w-5 h-5 ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
                   </svg>
-                  <span>Доставка</span>
+                  <span>{t('checkout.delivery')}</span>
                 </div>
                 <span className={`font-semibold ${deliveryCost === 0 ? 'text-green-500' : theme === 'light' ? 'text-gray-900' : 'text-white'}`}>
-                  {deliveryCost > 0 ? `${deliveryCost.toLocaleString("ru-RU")} сум` : "Бесплатно"}
+                  {deliveryCost > 0 ? `${deliveryCost.toLocaleString("ru-RU")} ${t('common.sum')}` : t('common.free')}
                 </span>
               </div>
 
@@ -1089,21 +1187,21 @@ export default function CheckoutModal({
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                     </svg>
-                    <span>Скидка ({cart.promo_code_info?.code})</span>
+                    <span>{t('promotions.discount')} ({cart.promo_code_info?.code})</span>
                   </div>
-                  <span className="font-semibold">-{cart.discount_amount.toLocaleString("ru-RU")} сум</span>
+                  <span className="font-semibold">-{cart.discount_amount.toLocaleString("ru-RU")} {t('common.sum')}</span>
                 </div>
               )}
 
               {/* Итого выделено */}
               <div className={`flex justify-between items-center pt-3 mt-1 border-t ${theme === 'light' ? 'border-gray-200' : 'border-gray-700/50'
                 }`}>
-                <span className={`font-semibold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>Итого:</span>
+                <span className={`font-semibold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{t('cart.total')}</span>
                 <div className="flex items-baseline gap-1">
                   <span className="bg-clip-text bg-gradient-to-r from-red-500 to-amber-500 font-bold text-transparent text-2xl">
                     {(cart?.final_price || totalPrice).toLocaleString("ru-RU")}
                   </span>
-                  <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>сум</span>
+                  <span className={`text-sm ${theme === 'light' ? 'text-gray-500' : 'text-gray-400'}`}>{t('common.sum')}</span>
                 </div>
               </div>
             </div>
@@ -1120,9 +1218,10 @@ export default function CheckoutModal({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
               </div>
-              <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>Способ оплаты</h3>
+              <h3 className={`font-bold text-lg ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>{t('checkout.paymentMethod')}</h3>
             </div>
             <div className="space-y-3">
+              {/* Наличные */}
               <button
                 type="button"
                 onClick={() => setPaymentMethod("cash")}
@@ -1151,13 +1250,11 @@ export default function CheckoutModal({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                   </div>
-                  Наличные при получении
-                </div>
-                <div className={`mt-2 text-sm ml-13 ${theme === 'light' ? 'text-gray-600' : 'text-gray-400'}`}>
-                  Оплата наличными курьеру или в пункте выдачи
+                  {t('checkout.cashOnDelivery')}
                 </div>
               </button>
 
+              {/* Картой Курьеру */}
               <button
                 type="button"
                 onClick={() => setPaymentMethod("card")}
@@ -1186,45 +1283,77 @@ export default function CheckoutModal({
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                     </svg>
                   </div>
-                  Картой курьеру
-                </div>
-                <div className={`mt-2 text-sm ml-13 ${theme === 'light' ? 'text-gray-600' : 'text-gray-400'}`}>
-                  Оплата банковской картой при получении
+                  {t('checkout.cardOnDelivery')}
                 </div>
               </button>
 
+              {/* Payme */}
               <button
                 type="button"
-                onClick={() => setPaymentMethod("online")}
+                onClick={() => setPaymentMethod("payme")}
                 className={
                   "w-full rounded-xl border-2 px-4 py-4 text-left transition-all relative " +
-                  (paymentMethod === "online"
-                    ? "border-purple-500 bg-gradient-to-br from-purple-500/20 to-pink-600/10 shadow-lg shadow-purple-500/10"
+                  (paymentMethod === "payme"
+                    ? "border-[#00CCCC] bg-gradient-to-br from-[#00CCCC]/20 to-teal-500/10 shadow-lg shadow-[#00CCCC]/10"
                     : theme === 'light'
                       ? "border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300"
                       : "border-gray-700 bg-gray-800/30 hover:bg-gray-700/40 hover:border-gray-600")
                 }
               >
-                {paymentMethod === "online" && (
-                  <div className="top-3 right-3 absolute flex justify-center items-center bg-purple-500 shadow-md rounded-full w-6 h-6">
+                {paymentMethod === "payme" && (
+                  <div className="top-3 right-3 absolute flex justify-center items-center bg-[#00CCCC] shadow-md rounded-full w-6 h-6">
                     <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
                 )}
                 <div className={`font-bold flex items-center pr-8 ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>
-                  <div className={`w-10 h-10 rounded-lg mr-3 flex items-center justify-center ${paymentMethod === "online"
-                    ? "bg-purple-500/30"
+                  <div className={`w-10 h-10 rounded-lg mr-3 flex items-center justify-center ${paymentMethod === "payme"
+                    ? "bg-[#00CCCC]/30"
                     : theme === 'light' ? "bg-gray-200" : "bg-gray-700/50"
                     }`}>
-                    <svg className={`w-5 h-5 ${paymentMethod === "online" ? "text-purple-500" : theme === 'light' ? "text-gray-500" : "text-gray-400"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
+                    {/* Payme Icon Placeholder (P) */}
+                    <span className={`text-lg font-extrabold ${paymentMethod === "payme" ? "text-[#00CCCC]" : theme === 'light' ? "text-gray-500" : "text-gray-400"}`}>P</span>
                   </div>
-                  Онлайн оплата (Click)
+                  Payme
                 </div>
                 <div className={`mt-2 text-sm ml-13 ${theme === 'light' ? 'text-gray-600' : 'text-gray-400'}`}>
-                  Безопасная оплата через Click платёжную систему
+                  Оплата через приложение Telegram (Payme)
+                </div>
+              </button>
+
+              {/* Click */}
+              <button
+                type="button"
+                onClick={() => setPaymentMethod("click")}
+                className={
+                  "w-full rounded-xl border-2 px-4 py-4 text-left transition-all relative " +
+                  (paymentMethod === "click"
+                    ? "border-[#007AFF] bg-gradient-to-br from-[#007AFF]/20 to-blue-600/10 shadow-lg shadow-[#007AFF]/10"
+                    : theme === 'light'
+                      ? "border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300"
+                      : "border-gray-700 bg-gray-800/30 hover:bg-gray-700/40 hover:border-gray-600")
+                }
+              >
+                {paymentMethod === "click" && (
+                  <div className="top-3 right-3 absolute flex justify-center items-center bg-[#007AFF] shadow-md rounded-full w-6 h-6">
+                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                )}
+                <div className={`font-bold flex items-center pr-8 ${theme === 'light' ? 'text-gray-900' : 'text-white'}`}>
+                  <div className={`w-10 h-10 rounded-lg mr-3 flex items-center justify-center ${paymentMethod === "click"
+                    ? "bg-[#007AFF]/30"
+                    : theme === 'light' ? "bg-gray-200" : "bg-gray-700/50"
+                    }`}>
+                    {/* Click Icon Placeholder (C) */}
+                    <span className={`text-lg font-extrabold ${paymentMethod === "click" ? "text-[#007AFF]" : theme === 'light' ? "text-gray-500" : "text-gray-400"}`}>C</span>
+                  </div>
+                  Click Up
+                </div>
+                <div className={`mt-2 text-sm ml-13 ${theme === 'light' ? 'text-gray-600' : 'text-gray-400'}`}>
+                  Оплата через Click Evolution
                 </div>
               </button>
             </div>
@@ -1246,7 +1375,7 @@ export default function CheckoutModal({
               <div className="flex justify-center items-center gap-3">
                 <div className="border-2 border-white border-t-transparent rounded-full w-5 h-5 animate-spin"></div>
                 <span>
-                  {paymentMethod === "online" ? "Подготовка платежа..." : "Оформление..."}
+                  {["online", "payme", "click"].includes(paymentMethod) ? t('checkout.preparingPayment') : t('checkout.processing')}
                 </span>
               </div>
             ) : (
@@ -1254,7 +1383,7 @@ export default function CheckoutModal({
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <span>Оформить заказ • {(cart?.final_price || totalPrice).toLocaleString("ru-RU")} сум</span>
+                <span>{t('checkout.placeOrder')} • {(cart?.final_price || totalPrice).toLocaleString("ru-RU")} {t('common.sum')}</span>
               </div>
             )}
           </button>

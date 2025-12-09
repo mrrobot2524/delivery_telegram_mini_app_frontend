@@ -2,12 +2,14 @@ import React, { useState } from "react";
 import { getMediaUrl } from "../api/client";
 import { useToggleFavorite } from "../hooks/useApi";
 import { useTheme } from "../contexts/ThemeContext";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function ProductCard({ product, initData, onOpenProduct, onAddToCart, onOpenCheckout, onFavoriteToggle, showLikeButton = true }) {
   const { theme } = useTheme();
+  const { t } = useLanguage();
   const [liked, setLiked] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
-  
+
   // ✅ React Query мутация
   const tgInitData = initData || window.Telegram?.WebApp?.initData;
   const toggleFavoriteMutation = useToggleFavorite(tgInitData);
@@ -118,10 +120,37 @@ export default function ProductCard({ product, initData, onOpenProduct, onAddToC
         )}
 
         {/* Цена на изображении */}
-        <div className="absolute bottom-2 left-2 px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-500 backdrop-blur-sm rounded-full shadow-lg shadow-red-500/30 price-pulse">
-          <span className="font-bold text-sm text-white drop-shadow-sm">
-            {product.price?.toLocaleString("ru-RU")} сум
-          </span>
+        <div className="absolute bottom-2 left-2 right-2 flex flex-col gap-1.5">
+          {product.has_promotion ? (
+            <>
+              {/* Бейдж с процентом скидки */}
+              {product.promotion_info?.discount_type === 'percentage' && (
+                <div className="self-start px-2.5 py-1 bg-gradient-to-r from-yellow-400 via-orange-500 to-red-500 backdrop-blur-sm rounded-lg shadow-lg shadow-orange-500/50 animate-pulse">
+                  <span className="font-extrabold text-xs text-white drop-shadow-md">
+                    🔥 -{product.promotion_info.discount_value}%
+                  </span>
+                </div>
+              )}
+
+              {/* Цены */}
+              <div className="px-3 py-2 bg-gradient-to-r from-red-600 to-red-500 backdrop-blur-md rounded-xl shadow-xl shadow-red-500/40">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] text-white/60 line-through font-medium">
+                    {product.price?.toLocaleString("ru-RU")} сум
+                  </span>
+                  <span className="font-bold text-base text-white drop-shadow-md">
+                    {product.discounted_price?.toLocaleString("ru-RU")} {t('common.sum')}
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="px-3 py-2 bg-gradient-to-r from-red-600 to-red-500 backdrop-blur-md rounded-xl shadow-xl shadow-red-500/40 price-pulse">
+              <span className="font-bold text-base text-white drop-shadow-md">
+                {product.price?.toLocaleString("ru-RU")} {t('common.sum')}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -142,7 +171,7 @@ export default function ProductCard({ product, initData, onOpenProduct, onAddToC
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
           </svg>
-          Добавить
+          {t('menu.addToCart')}
         </button>
       </div>
     </div>

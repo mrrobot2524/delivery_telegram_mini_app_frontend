@@ -13,6 +13,8 @@ import ProfilePage from "./pages/ProfilePage";
 import BottomNav from "./components/BottomNav";
 import ProductModal from "./components/ProductModal";
 import NotificationToast from "./components/NotificationToast";
+import QRLandingPage from "./pages/QR/QRLandingPage";
+import QRMenuPage from "./pages/QR/QRMenuPage";
 
 function AppInner() {
   const initData = useInitData();
@@ -123,12 +125,23 @@ function AppInner() {
   );
 }
 
+import { NotificationProvider } from "./contexts/NotificationContext";
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AppInner />
-      </BrowserRouter>
+      <NotificationProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* QR Menu Routes */}
+            <Route path="/menu/:tableUuid" element={<QRLandingPage />} />
+            <Route path="/menu/:tableUuid/catalog" element={<QRMenuPage />} />
+
+            {/* Main App Route */}
+            <Route path="/*" element={<AppInner />} />
+          </Routes>
+        </BrowserRouter>
+      </NotificationProvider>
     </QueryClientProvider>
   );
 }

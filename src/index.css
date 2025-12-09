@@ -388,17 +388,3 @@ body::-webkit-scrollbar {
   width: 0;
   height: 0;
 }
-
-/* Leaflet z-index fix */
-.leaflet-container {
-  z-index: 1 !important;
-}
-
-.leaflet-pane {
-  z-index: 1 !important;
-}
-
-.leaflet-top,
-.leaflet-bottom {
-  z-index: 2 !important;
-}
